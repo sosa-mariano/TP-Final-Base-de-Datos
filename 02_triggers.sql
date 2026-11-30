@@ -153,7 +153,7 @@ CREATE TRIGGER trg_cerrar_resolucion
     EXECUTE FUNCTION fn_trg_cerrar_resolucion();
 
 -- =============================================================================
--- 3. trg_validar_acusado
+-- 8. trg_validar_acusado
 -- =============================================================================
 
 --Creacion de la funcion que dispara el trigger.
@@ -165,46 +165,59 @@ DECLARE
     v_dni_juez        INTEGER;
     v_dni_secretario  INTEGER;
     v_fecha_res       DATE;
+    v_fecha_alta      DATE;
     v_id_estado       INTEGER;
+    v_debe_validar    BOOLEAN := FALSE;
 BEGIN
-    -- Obtenemos juez, secretario y fecha de resolucion de la causa asociada
-    SELECT c.dni_juez, c.dni_secretario, c.fecha_resolucion
-      INTO v_dni_juez, v_dni_secretario, v_fecha_res
-      FROM causaJudicial c
-     WHERE c.numero_registro = NEW.numero_registro;
-
-    -- 1) Validacion de roles: el juez y el secretario no pueden ser acusados en su causa
-    IF NEW.dni = v_dni_juez THEN
-        RAISE EXCEPTION
-            'El juez (DNI %) no puede ser acusado en la causa %',
-            NEW.dni, NEW.numero_registro;
+    -- Determinar si corresponde validar segun la operacion
+    -- (se separa INSERT y UPDATE porque en INSERT la tupla OLD no existe)
+    IF TG_OP = 'INSERT' THEN
+        v_debe_validar := TRUE;
+    ELSIF TG_OP = 'UPDATE' THEN
+        -- En UPDATE solo se revalida si cambia dni o numero_registro
+        -- (permite que trg_cerrar_resolucion complete fecha_resolucion sin bloqueos)
+        IF NEW.dni <> OLD.dni OR NEW.numero_registro <> OLD.numero_registro THEN
+            v_debe_validar := TRUE;
+        END IF;
     END IF;
 
-    IF NEW.dni = v_dni_secretario THEN
-        RAISE EXCEPTION
-            'El secretario (DNI %) no puede ser acusado en la causa %',
-            NEW.dni, NEW.numero_registro;
+    IF v_debe_validar THEN
+        SELECT c.dni_juez, c.dni_secretario, c.fecha_resolucion, c.fecha_alta
+          INTO v_dni_juez, v_dni_secretario, v_fecha_res, v_fecha_alta
+          FROM causaJudicial c
+         WHERE c.numero_registro = NEW.numero_registro;
+
+        -- 1) El juez de la causa no puede ser acusado en ella
+        IF NEW.dni = v_dni_juez THEN
+            RAISE EXCEPTION
+                'El juez (DNI %) no puede ser acusado en su causa (%)',
+                NEW.dni, NEW.numero_registro;
+        END IF;
+
+        -- 2) El secretario de la causa no puede ser acusado en ella
+        IF NEW.dni = v_dni_secretario THEN
+            RAISE EXCEPTION
+                'El secretario (DNI %) no puede ser acusado en su causa (%)',
+                NEW.dni, NEW.numero_registro;
+        END IF;
+
+        -- 3) No se pueden agregar acusados a una causa ya resuelta
+        IF v_fecha_res IS NOT NULL THEN
+            RAISE EXCEPTION
+                'No se pueden agregar acusados a una causa resuelta (causa %, resuelta el %)',
+                NEW.numero_registro, v_fecha_res;
+        END IF;
     END IF;
 
-    -- 2) Regla del plan (9.6): no se admiten nuevos acusados en una causa ya resuelta.
-    --    En UPDATE solo se controla si se cambia la causa o el DNI, para permitir
-    --    que trg_cerrar_resolucion actualice fecha_resolucion sin bloqueos.
-    IF v_fecha_res IS NOT NULL
-       AND (TG_OP = 'INSERT' OR NEW.numero_registro <> OLD.numero_registro OR NEW.dni <> OLD.dni) THEN
-        RAISE EXCEPTION
-            'La causa % ya esta resuelta (%): no se admiten nuevos acusados',
-            NEW.numero_registro, v_fecha_res;
-    END IF;
-
-    -- 3) Alta de acusado: registrar estado inicial Indagado en historialEstadoAcusado
+    -- 4) Al dar de alta un acusado, registrar estado inicial Indagado
+    --    con la fecha_alta de la causa para mantener la cronologia del historial
     IF TG_OP = 'INSERT' THEN
         SELECT COALESCE(MAX(id_estado_acusado), 0) + 1
           INTO v_id_estado
           FROM historialEstadoAcusado;
 
-        -- Nota: cambiar CURRENT_DATE por c.fecha_alta si cargan causas con fechas pasadas
         INSERT INTO historialEstadoAcusado (id_estado_acusado, estado, fecha_cambio, id_acusado)
-        VALUES (v_id_estado, 'Indagado', CURRENT_DATE, NEW.id_acusado);
+        VALUES (v_id_estado, 'Indagado', v_fecha_alta, NEW.id_acusado);
     END IF;
 
     -- En un trigger AFTER el valor retornado se ignora
