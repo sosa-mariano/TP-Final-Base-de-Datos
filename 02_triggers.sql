@@ -151,3 +151,54 @@ CREATE TRIGGER trg_cerrar_resolucion
     AFTER INSERT ON historialEstadoAcusado
     FOR EACH ROW
     EXECUTE FUNCTION fn_trg_cerrar_resolucion();
+
+
+-- =============================================================================
+-- 7. trg_validar_familiar
+-- =============================================================================
+--Creacion de la funcion que dispara el trigger.
+CREATE OR REPLACE FUNCTION fn_trg_validar_familiar()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_nac_persona  DATE;
+    v_nac_familiar DATE;
+BEGIN
+    -- 1) Parentesco: no puede contradecir el vinculo inverso ya registrado
+    IF EXISTS (
+        SELECT 1
+          FROM familiar f
+         WHERE f.dni_persona  = NEW.dni_familiar
+           AND f.dni_familiar = NEW.dni_persona
+           AND NOT (   (NEW.parentesco IN ('Madre', 'Padre')     AND f.parentesco IN ('Hijo', 'Hija'))
+                    OR (NEW.parentesco IN ('Hijo', 'Hija')       AND f.parentesco IN ('Madre', 'Padre'))
+                    OR (NEW.parentesco IN ('Hermano', 'Hermana') AND f.parentesco IN ('Hermano', 'Hermana')))
+    ) THEN
+        RAISE EXCEPTION
+            'Parentesco contradictorio: ya existe el vinculo entre estas dos personas y no coincide con el parentesco que se intenta registrar';
+    END IF;
+
+    -- 2) Edad: padre/madre al menos 12 anios mayor que el hijo
+    SELECT p.fecha_nacimiento, f.fecha_nacimiento
+      INTO v_nac_persona, v_nac_familiar
+      FROM persona p, persona f
+     WHERE p.dni = NEW.dni_persona
+       AND f.dni = NEW.dni_familiar;
+
+    IF (NEW.parentesco IN ('Madre', 'Padre') AND v_nac_familiar > v_nac_persona - INTERVAL '12 years')
+    OR (NEW.parentesco IN ('Hijo', 'Hija')   AND v_nac_familiar < v_nac_persona + INTERVAL '12 years') THEN
+        RAISE EXCEPTION
+             'La fecha de nacimiento no es coherente: el padre o la madre debe haber nacido al menos 12 anios antes que su hijo o hija';
+    END IF;
+
+    -- 3) Todo en orden
+    RETURN NEW;
+END;
+$$;
+
+--Declaracion del trigger sobre la tabla.
+CREATE TRIGGER trg_validar_familiar
+    BEFORE INSERT OR UPDATE ON familiar
+    FOR EACH ROW
+    EXECUTE FUNCTION fn_trg_validar_familiar();
