@@ -165,6 +165,11 @@ DECLARE
     v_nac_persona  DATE;
     v_nac_familiar DATE;
 BEGIN
+	-- Autorrelacion: la rechaza ck_familiar_distintos (el BEFORE corre primero)
+	IF NEW.dni_persona = NEW.dni_familiar THEN
+	RETURN NEW;
+	END IF;
+	
     -- 1) Parentesco: no puede contradecir el vinculo inverso ya registrado
     IF EXISTS (
         SELECT 1
