@@ -176,14 +176,14 @@ BEGIN
 
     IF NOT FOUND OR v_estado_actual <> 'Condenado' THEN
         RAISE EXCEPTION
-            'El acusado % no esta condenado (estado actual: %)',
+            'Excepción: el acusado no está en estado condenado, no se puede dar de alta la condena',
             NEW.id_acusado, COALESCE(v_estado_actual::text, 'sin historial');
     END IF;
 
     -- 2) Fecha de inicio: no puede ser anterior a la fecha en que paso a Condenado
     IF NEW.fecha_inicio < v_fecha_condena THEN
         RAISE EXCEPTION
-            'La condena no puede iniciar antes de ser dictada (fecha_inicio: %, fecha de condena: %)',
+            'La condena no puede iniciar antes de ser dictada (fecha alta condena: %, fecha dictado condena: %)',
             NEW.fecha_inicio, v_fecha_condena;
     END IF;
 
@@ -204,7 +204,7 @@ BEGIN
 
         IF v_domicilio_principal IS NULL OR NEW.id_domicilio <> v_domicilio_principal THEN
             RAISE EXCEPTION
-                'Debe ser el domicilio principal de la persona (se informo %, principal: %)',
+                'Una condena con modalidad Domiciliaria, debe establecer el como domicilio el domicilio principal del acusado',
                 NEW.id_domicilio, COALESCE(v_domicilio_principal::text, 'ninguno');
         END IF;
     END IF;
@@ -218,3 +218,58 @@ CREATE TRIGGER trg_validar_alta_condena
     BEFORE INSERT ON condena
     FOR EACH ROW
     EXECUTE FUNCTION fn_trg_validar_alta_condena();
+
+-- =============================================================================
+-- 7. trg_validar_familiar
+-- =============================================================================
+--Creacion de la funcion que dispara el trigger.
+CREATE OR REPLACE FUNCTION fn_trg_validar_familiar()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_nac_persona  DATE;
+    v_nac_familiar DATE;
+BEGIN
+	-- Autorrelacion: la rechaza ck_familiar_distintos (el BEFORE corre primero)
+	IF NEW.dni_persona = NEW.dni_familiar THEN
+	RETURN NEW;
+	END IF;
+	
+    -- 1) Parentesco: no puede contradecir el vinculo inverso ya registrado
+    IF EXISTS (
+        SELECT 1
+          FROM familiar f
+         WHERE f.dni_persona  = NEW.dni_familiar
+           AND f.dni_familiar = NEW.dni_persona
+           AND NOT (   (NEW.parentesco IN ('Madre', 'Padre')     AND f.parentesco IN ('Hijo', 'Hija'))
+                    OR (NEW.parentesco IN ('Hijo', 'Hija')       AND f.parentesco IN ('Madre', 'Padre'))
+                    OR (NEW.parentesco IN ('Hermano', 'Hermana') AND f.parentesco IN ('Hermano', 'Hermana')))
+    ) THEN
+        RAISE EXCEPTION
+            'Parentesco contradictorio: ya existe el vinculo entre estas dos personas y no coincide con el parentesco que se intenta registrar';
+    END IF;
+
+    -- 2) Edad: padre/madre al menos 12 anios mayor que el hijo
+    SELECT p.fecha_nacimiento, f.fecha_nacimiento
+      INTO v_nac_persona, v_nac_familiar
+      FROM persona p, persona f
+     WHERE p.dni = NEW.dni_persona
+       AND f.dni = NEW.dni_familiar;
+
+    IF (NEW.parentesco IN ('Madre', 'Padre') AND v_nac_familiar > v_nac_persona - INTERVAL '12 years')
+    OR (NEW.parentesco IN ('Hijo', 'Hija')   AND v_nac_familiar < v_nac_persona + INTERVAL '12 years') THEN
+        RAISE EXCEPTION
+             'La fecha de nacimiento no es coherente: el padre o la madre debe haber nacido al menos 12 anios antes que su hijo o hija';
+    END IF;
+
+    -- 3) Todo en orden
+    RETURN NEW;
+END;
+$$;
+
+--Declaracion del trigger sobre la tabla.
+CREATE TRIGGER trg_validar_familiar
+    BEFORE INSERT OR UPDATE ON familiar
+    FOR EACH ROW
+    EXECUTE FUNCTION fn_trg_validar_familiar();
