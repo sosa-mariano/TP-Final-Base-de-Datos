@@ -220,6 +220,71 @@ CREATE TRIGGER trg_validar_alta_condena
     EXECUTE FUNCTION fn_trg_validar_alta_condena();
 
 -- =============================================================================
+-- 5. trg_proteger_condena
+-- =============================================================================
+
+--Creacion de la funcion que dispara el trigger.
+CREATE OR REPLACE FUNCTION fn_trg_proteger_condena()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_ultima_modif DATE;
+BEGIN
+    -- 1) DELETE: las condenas no se eliminan, se dan de baja
+    IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION
+            'Las condenas no se eliminan, se dan de baja (condena %)',
+            OLD.id_condena;
+    END IF;
+
+    -- 2) UPDATE: condena ya dada de baja no puede reactivarse ni modificarse
+    IF OLD.fecha_baja IS NOT NULL OR OLD.motivo_baja IS NOT NULL THEN
+        RAISE EXCEPTION
+            'La condena % ya fue dada de baja: no se puede reactivar ni modificar',
+            OLD.id_condena;
+    END IF;
+
+    -- 3) UPDATE: no se puede modificar ninguna columna distinta de la baja
+    IF NEW.id_condena     IS DISTINCT FROM OLD.id_condena
+       OR NEW.modalidad      IS DISTINCT FROM OLD.modalidad
+       OR NEW.duracion_meses IS DISTINCT FROM OLD.duracion_meses
+       OR NEW.fecha_inicio   IS DISTINCT FROM OLD.fecha_inicio
+       OR NEW.fecha_fin      IS DISTINCT FROM OLD.fecha_fin
+       OR NEW.id_acusado     IS DISTINCT FROM OLD.id_acusado
+       OR NEW.id_unidad      IS DISTINCT FROM OLD.id_unidad
+       OR NEW.id_domicilio   IS DISTINCT FROM OLD.id_domicilio THEN
+        RAISE EXCEPTION
+            'La condena % solo admite su baja (fecha_baja y motivo_baja) y el resto de los campos solo se pueden modificar en la tabla modificacionCondena',
+            OLD.id_condena;
+    END IF;
+
+    -- 4) UPDATE: fecha_baja no puede ser anterior a la ultima modificacion registrada
+    --    (si es anterior a fecha_inicio, se deja pasar para que lo rechace ck_condena_baja_fecha)
+    IF NEW.fecha_baja IS NOT NULL AND NEW.fecha_baja >= OLD.fecha_inicio THEN
+        SELECT MAX(m.fecha)
+          INTO v_ultima_modif
+          FROM modificacionCondena m
+         WHERE m.id_condena = OLD.id_condena;
+
+        IF v_ultima_modif IS NOT NULL AND NEW.fecha_baja < v_ultima_modif THEN
+            RAISE EXCEPTION
+                'Fecha de baja invalida (%): es anterior a la ultima modificacion (%) de la condena %',
+                NEW.fecha_baja, v_ultima_modif, OLD.id_condena;
+        END IF;
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+--Declaracion del trigger sobre la tabla.
+CREATE TRIGGER trg_proteger_condena
+    BEFORE UPDATE OR DELETE ON condena
+    FOR EACH ROW
+    EXECUTE FUNCTION fn_trg_proteger_condena();
+
+-- =============================================================================
 -- 7. trg_validar_familiar
 -- =============================================================================
 --Creacion de la funcion que dispara el trigger.
