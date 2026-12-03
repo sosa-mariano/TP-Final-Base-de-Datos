@@ -291,6 +291,87 @@ CREATE TRIGGER trg_proteger_condena
     EXECUTE FUNCTION fn_trg_proteger_condena();
 
 -- =============================================================================
+-- 6. trg_validar_duenio_domicilio
+-- =============================================================================
+-- Creacion de la funcion que dispara el trigger.
+
+CREATE OR REPLACE FUNCTION fn_trg_validar_duenio_domicilio()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    -- DELETE: no se permite borrar periodos de titularidad
+    IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION
+            'No se permite eliminar el registro de titularidad % del domicilio %',
+            OLD.id_duenio_domicilio, OLD.id_domicilio;
+    END IF;
+
+    -- UPDATE: no se permite reasignar periodos (ni cambiar id_duenio_domicilio,
+    -- dni, id_domicilio ni fecha_inicio); solo se admite cerrar o ajustar fecha_fin
+    IF TG_OP = 'UPDATE' THEN
+		-- Un periodo ya cerrado no puede reabrirse
+		IF OLD.fecha_fin IS NOT NULL AND NEW.fecha_fin IS NULL THEN
+			RAISE EXCEPTION
+			'El periodo de titularidad % ya esta cerrado y no puede reabrirse',
+			OLD.id_duenio_domicilio;
+		END IF;
+
+        IF NEW.id_duenio_domicilio IS DISTINCT FROM OLD.id_duenio_domicilio
+           OR NEW.dni IS DISTINCT FROM OLD.dni
+           OR NEW.id_domicilio IS DISTINCT FROM OLD.id_domicilio
+           OR NEW.fecha_inicio IS DISTINCT FROM OLD.fecha_inicio THEN
+            RAISE EXCEPTION
+                'No se permite reasignar ni modificar los datos base del periodo de titularidad %',
+                OLD.id_duenio_domicilio;
+        END IF;
+    END IF;
+
+	-- Periodo invalido: lo rechaza ck_duenio_periodo (los BEFORE corren antes que los CHECK)
+	IF NEW.fecha_fin IS NOT NULL AND NEW.fecha_fin < NEW.fecha_inicio THEN
+		RETURN NEW;
+	END IF;
+
+    -- INSERT o UPDATE: validar que no haya un segundo duenio actual (fecha_fin IS NULL)
+    IF NEW.fecha_fin IS NULL THEN
+        IF EXISTS (
+            SELECT 1
+              FROM duenioDomicilio d
+             WHERE d.id_domicilio = NEW.id_domicilio
+               AND d.fecha_fin IS NULL
+               AND (TG_OP = 'INSERT' OR d.id_duenio_domicilio <> NEW.id_duenio_domicilio)
+        ) THEN
+            RAISE EXCEPTION
+                'El domicilio % ya tiene un duenio actual',
+                NEW.id_domicilio;
+        END IF;
+    END IF;
+
+	-- ni periodos superpuestos en el mismo domicilio
+    IF EXISTS (
+        SELECT 1
+          FROM duenioDomicilio d
+         WHERE d.id_domicilio = NEW.id_domicilio
+           AND (TG_OP = 'INSERT' OR d.id_duenio_domicilio <> NEW.id_duenio_domicilio)
+           AND (NEW.fecha_fin IS NULL OR d.fecha_inicio <= NEW.fecha_fin)
+           AND (d.fecha_fin   IS NULL OR NEW.fecha_inicio <= d.fecha_fin)
+    ) THEN
+        RAISE EXCEPTION
+            'El domicilio % ya tiene un duenio en ese periodo (% .. %)',
+            NEW.id_domicilio, NEW.fecha_inicio, COALESCE(NEW.fecha_fin::text, 'actual');
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+-- Declaracion del trigger sobre la tabla.
+CREATE TRIGGER trg_validar_duenio_domicilio
+    BEFORE INSERT OR UPDATE OR DELETE ON duenioDomicilio
+    FOR EACH ROW
+    EXECUTE FUNCTION fn_trg_validar_duenio_domicilio();
+
+-- =============================================================================
 -- 7. trg_validar_familiar
 -- =============================================================================
 --Creacion de la funcion que dispara el trigger.
