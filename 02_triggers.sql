@@ -227,7 +227,7 @@ CREATE TRIGGER trg_proteger_condena
     EXECUTE FUNCTION fn_trg_proteger_condena();
 
 -- =============================================================================
--- 4. trg_validar_duenio_domicilio
+-- 6. trg_validar_duenio_domicilio
 -- =============================================================================
 -- Creacion de la funcion que dispara el trigger.
 
@@ -246,6 +246,13 @@ BEGIN
     -- UPDATE: no se permite reasignar periodos (ni cambiar id_duenio_domicilio,
     -- dni, id_domicilio ni fecha_inicio); solo se admite cerrar o ajustar fecha_fin
     IF TG_OP = 'UPDATE' THEN
+		-- Un periodo ya cerrado no puede reabrirse
+		IF OLD.fecha_fin IS NOT NULL AND NEW.fecha_fin IS NULL THEN
+			RAISE EXCEPTION
+			'El periodo de titularidad % ya esta cerrado y no puede reabrirse',
+			OLD.id_duenio_domicilio;
+		END IF;
+
         IF NEW.id_duenio_domicilio IS DISTINCT FROM OLD.id_duenio_domicilio
            OR NEW.dni IS DISTINCT FROM OLD.dni
            OR NEW.id_domicilio IS DISTINCT FROM OLD.id_domicilio
@@ -256,8 +263,12 @@ BEGIN
         END IF;
     END IF;
 
+	-- Periodo invalido: lo rechaza ck_duenio_periodo (los BEFORE corren antes que los CHECK)
+	IF NEW.fecha_fin IS NOT NULL AND NEW.fecha_fin < NEW.fecha_inicio THEN
+		RETURN NEW;
+	END IF;
+
     -- INSERT o UPDATE: validar que no haya un segundo duenio actual (fecha_fin IS NULL)
-    -- ni periodos superpuestos en el mismo domicilio
     IF NEW.fecha_fin IS NULL THEN
         IF EXISTS (
             SELECT 1
@@ -267,22 +278,23 @@ BEGIN
                AND (TG_OP = 'INSERT' OR d.id_duenio_domicilio <> NEW.id_duenio_domicilio)
         ) THEN
             RAISE EXCEPTION
-                'El domicilio % ya posee un duenio actual sin fecha de fin',
+                'El domicilio % ya tiene un duenio actual',
                 NEW.id_domicilio;
         END IF;
     END IF;
 
+	-- ni periodos superpuestos en el mismo domicilio
     IF EXISTS (
         SELECT 1
           FROM duenioDomicilio d
          WHERE d.id_domicilio = NEW.id_domicilio
            AND (TG_OP = 'INSERT' OR d.id_duenio_domicilio <> NEW.id_duenio_domicilio)
-           AND d.fecha_inicio <= COALESCE(NEW.fecha_fin, '9999-12-31'::date)
-           AND NEW.fecha_inicio <= COALESCE(d.fecha_fin, '9999-12-31'::date)
+           AND (NEW.fecha_fin IS NULL OR d.fecha_inicio <= NEW.fecha_fin)
+           AND (d.fecha_fin   IS NULL OR NEW.fecha_inicio <= d.fecha_fin)
     ) THEN
         RAISE EXCEPTION
-            'El periodo [% .. %] se superpone con otro periodo existente en el domicilio %',
-            NEW.fecha_inicio, COALESCE(NEW.fecha_fin::text, 'actual'), NEW.id_domicilio;
+            'El domicilio % ya tiene un duenio en ese periodo (% .. %)',
+            NEW.id_domicilio, NEW.fecha_inicio, COALESCE(NEW.fecha_fin::text, 'actual');
     END IF;
 
     RETURN NEW;
