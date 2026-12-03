@@ -167,7 +167,7 @@ DECLARE
 BEGIN
 	-- Autorrelacion: la rechaza ck_familiar_distintos (el BEFORE corre primero)
 	IF NEW.dni_persona = NEW.dni_familiar THEN
-	RETURN NEW;
+	    RETURN NEW;
 	END IF;
 	
     -- 1) Parentesco: no puede contradecir el vinculo inverso ya registrado
@@ -207,3 +207,108 @@ CREATE TRIGGER trg_validar_familiar
     BEFORE INSERT OR UPDATE ON familiar
     FOR EACH ROW
     EXECUTE FUNCTION fn_trg_validar_familiar();
+
+
+-- =============================================================================
+-- 8. trg_validar_acusado
+-- =============================================================================
+
+--Creacion de la funcion que dispara el trigger.
+CREATE OR REPLACE FUNCTION fn_trg_validar_acusado()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_dni_juez       INTEGER;
+    v_dni_secretario INTEGER;
+    v_fecha_res      DATE;
+BEGIN
+    -- En UPDATE solo se revalida si cambia la persona o la causa
+    -- (permite que trg_cerrar_resolucion complete fecha_resolucion sin bloqueos)
+    IF TG_OP = 'UPDATE'
+       AND NEW.dni IS NOT DISTINCT FROM OLD.dni
+       AND NEW.numero_registro IS NOT DISTINCT FROM OLD.numero_registro THEN
+        RETURN NEW;
+    END IF;
+
+    SELECT c.dni_juez, c.dni_secretario, c.fecha_resolucion
+      INTO v_dni_juez, v_dni_secretario, v_fecha_res
+      FROM causaJudicial c
+     WHERE c.numero_registro = NEW.numero_registro;
+
+    -- 1) El juez de la causa no puede ser acusado en ella
+    IF NEW.dni = v_dni_juez THEN
+        RAISE EXCEPTION
+            'El juez (DNI %) no puede ser acusado en su causa (%)',
+            NEW.dni, NEW.numero_registro;
+    END IF;
+
+    -- 2) El secretario de la causa no puede ser acusado en ella
+    IF NEW.dni = v_dni_secretario THEN
+        RAISE EXCEPTION
+            'El secretario (DNI %) no puede ser acusado en su causa (%)',
+            NEW.dni, NEW.numero_registro;
+    END IF;
+
+    -- 3) No se pueden agregar acusados a una causa ya resuelta
+    IF v_fecha_res IS NOT NULL THEN
+        RAISE EXCEPTION
+            'No se pueden agregar acusados a una causa resuelta (causa %, resuelta el %)',
+            NEW.numero_registro, v_fecha_res;
+    END IF;
+
+    -- 4) Todo en orden
+    RETURN NEW;
+END;
+$$;
+
+--Declaracion del trigger sobre la tabla.
+CREATE TRIGGER trg_validar_acusado
+    BEFORE INSERT OR UPDATE ON acusado
+    FOR EACH ROW
+    EXECUTE FUNCTION fn_trg_validar_acusado();
+
+-- El documento Triggers Documento.v2 define este trigger como "BEFORE INSERT OR UPDATE
+-- y AFTER INSERT". PostgreSQL admite un solo momento de disparo por trigger (BEFORE o
+-- AFTER, nunca los dos), por lo que se implementa en dos: el BEFORE de arriba valida y
+-- este AFTER INSERT registra el estado inicial (requiere que la fila de acusado ya
+-- exista, por la clave foranea de historialEstadoAcusado).
+
+--Creacion de la funcion que dispara el trigger.
+CREATE OR REPLACE FUNCTION fn_trg_acusado_estado_inicial()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_fecha_alta DATE;
+    v_id_estado  INTEGER;
+BEGIN
+    -- Solo se registra el estado inicial si el acusado todavia no tiene historial
+    IF NOT EXISTS (SELECT 1
+                     FROM historialEstadoAcusado h
+                    WHERE h.id_acusado = NEW.id_acusado) THEN
+
+        -- El estado inicial lleva la fecha de alta de la causa
+        SELECT c.fecha_alta
+          INTO v_fecha_alta
+          FROM causaJudicial c
+         WHERE c.numero_registro = NEW.numero_registro;
+
+        SELECT COALESCE(MAX(id_estado_acusado), 0) + 1
+          INTO v_id_estado
+          FROM historialEstadoAcusado;
+
+        INSERT INTO historialEstadoAcusado (id_estado_acusado, estado, fecha_cambio, id_acusado)
+        VALUES (v_id_estado, 'Indagado', v_fecha_alta, NEW.id_acusado);
+    END IF;
+
+    -- En un trigger AFTER el valor retornado se ignora
+    RETURN NULL;
+END;
+$$;
+
+--Declaracion del trigger sobre la tabla.
+CREATE TRIGGER trg_validar_acusado_alta
+    AFTER INSERT ON acusado
+    FOR EACH ROW
+    EXECUTE FUNCTION fn_trg_acusado_estado_inicial();
