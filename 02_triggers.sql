@@ -152,6 +152,70 @@ CREATE TRIGGER trg_cerrar_resolucion
     FOR EACH ROW
     EXECUTE FUNCTION fn_trg_cerrar_resolucion();
 
+-- =============================================================================
+-- 3. trg_validar_alta_condena
+-- =============================================================================
+
+--Creacion de la funcion que dispara el trigger.
+CREATE OR REPLACE FUNCTION fn_trg_validar_alta_condena()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_estado_actual       T_EstadoAcusado;
+    v_fecha_condena       DATE;
+    v_domicilio_principal INTEGER;
+BEGIN
+    -- 1) Estado vigente del acusado: ultimo registro de su historial
+    SELECT h.estado, h.fecha_cambio
+      INTO v_estado_actual, v_fecha_condena
+      FROM historialEstadoAcusado h
+     WHERE h.id_acusado = NEW.id_acusado
+     ORDER BY h.fecha_cambio DESC, h.id_estado_acusado DESC
+     LIMIT 1;
+
+    IF NOT FOUND OR v_estado_actual <> 'Condenado' THEN
+        RAISE EXCEPTION
+            'Excepción: el acusado no está en estado condenado, no se puede dar de alta la condena';
+    END IF;
+
+    -- 2) Fecha de inicio: no puede ser anterior a la fecha en que paso a Condenado
+    IF NEW.fecha_inicio < v_fecha_condena THEN
+        RAISE EXCEPTION
+            'La condena no puede iniciar antes de ser dictada (fecha alta condena: %, fecha dictado condena: %)',
+            NEW.fecha_inicio, v_fecha_condena;
+    END IF;
+
+    -- 3) Baja: una condena nace activa (fecha_baja y motivo_baja deben ser nulos)
+    IF NEW.fecha_baja IS NOT NULL OR NEW.motivo_baja IS NOT NULL THEN
+        RAISE EXCEPTION
+            'Una condena nueva no puede tener baja (fecha_baja y motivo_baja deben ser nulos)';
+    END IF;
+
+    -- 4) Modalidad domiciliaria: el domicilio debe ser el principal de la persona.
+    --    Si id_domicilio viene nulo, no se valida aqui para que lo rechace ck_condena_destino.
+    IF NEW.modalidad = 'Domiciliaria' AND NEW.id_domicilio IS NOT NULL THEN
+        SELECT p.id_domicilio_principal
+          INTO v_domicilio_principal
+          FROM acusado a
+          JOIN persona p ON p.dni = a.dni
+         WHERE a.id_acusado = NEW.id_acusado;
+
+        IF v_domicilio_principal IS NULL OR NEW.id_domicilio <> v_domicilio_principal THEN
+            RAISE EXCEPTION
+                'Una condena con modalidad Domiciliaria, debe establecer el como domicilio el domicilio principal del acusado';
+        END IF;
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+--Declaracion del trigger sobre la tabla.
+CREATE TRIGGER trg_validar_alta_condena
+    BEFORE INSERT ON condena
+    FOR EACH ROW
+    EXECUTE FUNCTION fn_trg_validar_alta_condena();
 
 -- =============================================================================
 -- 7. trg_validar_familiar
