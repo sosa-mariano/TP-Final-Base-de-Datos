@@ -154,7 +154,7 @@ CREATE TRIGGER trg_cerrar_resolucion
 
 
 -- =============================================================================
--- 3. trg_proteger_condena
+-- 5. trg_proteger_condena
 -- =============================================================================
 -- Creacion de la funcion que dispara el trigger.
 
@@ -162,6 +162,8 @@ CREATE OR REPLACE FUNCTION fn_trg_proteger_condena()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$
+DECLARE
+    v_ultima_modif date;
 BEGIN
     -- DELETE: no se permite eliminar condenas
     IF TG_OP = 'DELETE' THEN
@@ -182,26 +184,16 @@ BEGIN
            OR NEW.id_unidad IS DISTINCT FROM OLD.id_unidad
            OR NEW.id_domicilio IS DISTINCT FROM OLD.id_domicilio THEN
             RAISE EXCEPTION
-                'La condena % solo admite su baja (fecha_baja y motivo_baja) y debe conservar su fecha de fin original (%)',
-                OLD.id_condena, OLD.fecha_fin;
+                'La condena % solo admite su baja (fecha_baja y motivo_baja), el resto de los campos solo se pueden modificar en la tabla modificacionCondena',
+                OLD.id_condena;
         END IF;
 
         -- Si ya tenia baja registrada, no se permite modificarla ni quitarla
-        IF OLD.fecha_baja IS NOT NULL OR OLD.motivo_baja IS NOT NULL THEN
-            IF NEW.fecha_baja IS DISTINCT FROM OLD.fecha_baja
-               OR NEW.motivo_baja IS DISTINCT FROM OLD.motivo_baja THEN
-                RAISE EXCEPTION
-                    'La condena % ya tiene baja registrada y no puede modificarse',
-                    OLD.id_condena;
-            END IF;
-        END IF;
-
-        -- Respaldo de validaciones de baja completa y fecha de baja no anterior al inicio
-        IF (NEW.fecha_baja IS NULL) <> (NEW.motivo_baja IS NULL) THEN
-            RAISE EXCEPTION
-                'La baja de la condena % debe informar fecha_baja y motivo_baja completos',
-                OLD.id_condena;
-        END IF;
+		IF OLD.fecha_baja IS NOT NULL OR OLD.motivo_baja IS NOT NULL THEN
+			RAISE EXCEPTION
+			'La condena % ya fue dada de baja: no se puede reactivar ni modificar',
+			OLD.id_condena;
+		END IF
 
         IF NEW.motivo_baja IS NOT NULL AND btrim(NEW.motivo_baja) = '' THEN
             RAISE EXCEPTION
@@ -209,11 +201,19 @@ BEGIN
                 OLD.id_condena;
         END IF;
 
-        IF NEW.fecha_baja IS NOT NULL AND NEW.fecha_baja < NEW.fecha_inicio THEN
+	  -- fecha_baja no anterior a la ultima modificacion registrada
+		IF NEW.fecha_baja IS NOT NULL THEN
+			SELECT MAX(fecha_modificacion)
+			  INTO v_ultima_modif
+			  FROM modificacionCondena
+			 WHERE id_condena = OLD.id_condena;
+
+		 IF v_ultima_modif IS NOT NULL AND NEW.fecha_baja < v_ultima_modif THEN
             RAISE EXCEPTION
-                'La fecha_baja (%) de la condena % no puede ser anterior a fecha_inicio (%)',
-                NEW.fecha_baja, OLD.id_condena, NEW.fecha_inicio;
+                'Fecha de baja invalida (%): es anterior a la ultima modificacion (%) de la condena %',
+                NEW.fecha_baja, v_ultima_modif, OLD.id_condena;
         END IF;
+
     END IF;
 
     RETURN NEW;
