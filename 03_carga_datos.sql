@@ -197,5 +197,18 @@ VALUES
     -- Sin domicilio principal: reservado para el condenado a Unidad de la prueba de sp_registrar_condena
     (50000022, 'Jorge Luis',       'Fuentes',   (CURRENT_DATE - INTERVAL '57 years 9 months 1 day')::date,    'Chileno',   'Casado',     'PrimarioCompleto',      'Comerciante', NULL);
 
+-- =============================================================================
+-- 9. UNIDADCARCELARIA (5 filas)
+-- Plan 9.2 y 9.3: 5 unidades carcelarias, cada una con su domicilio
+--                 institucional unico (36 al 40, restriccion uq_unidad_domicilio).
+-- Su nombre es su localidad para simplificarlo.
+-- =============================================================================
 
--- (las tareas siguientes continuan aca: familiar, duenioDomicilio, juez, ...)
+INSERT INTO unidadCarcelaria
+    (id_unidad, nombre, id_domicilio)
+VALUES
+    (1, 'Unidad Penal N° 1 - Concepción del Uruguay', 36),
+    (2, 'Unidad Penal N° 2 - Paraná',                 37),
+    (3, 'Unidad Penal N° 3 - Gualeguaychú',           38),
+    (4, 'Unidad Penal N° 4 - Concordia',              39),
+    (5, 'Unidad Penal N° 5 - Victoria',               40);
