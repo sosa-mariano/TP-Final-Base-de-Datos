@@ -1,0 +1,201 @@
+-- =============================================================================
+-- 03_carga_datos.sql
+-- Sistema de Justicia - TP Final de Base de Datos (UADER, 2026)
+--
+-- Carga de datos de prueba de las 14 tablas
+-- (plan de implementacion, secciones 9.1 a 9.7).
+--
+-- Antes de ejecutar: correr 01_crear_db.sql y 02_triggers.sql.
+-- Para volver a cargar:  00_reset.sql  ->  03_carga_datos.sql
+-- La carga pasa por los CHECK y por los triggers: no se desactiva ninguno.
+-- =============================================================================
+
+-- =============================================================================
+-- 1. DOMICILIO (40 filas)
+-- Plan 9.2: 15 institucionales (5 secretarias, 5 fiscalias, 5 unidades) y 25 particulares.
+-- =============================================================================
+
+INSERT INTO domicilio
+    (id_domicilio, calle, numero, piso, departamento, localidad, provincia, codigo_postal)
+VALUES
+    -- ---------------------------------------------------------------------
+    -- Particulares (1-25)
+    -- ---------------------------------------------------------------------
+    -- Concepcion del Uruguay (6)
+    ( 1, 'Sarmiento',          '1240', NULL, NULL, 'Concepción del Uruguay', 'Entre Ríos', 'E3260'),
+    ( 2, 'Mitre',              '387',  '2',  'B',  'Concepción del Uruguay', 'Entre Ríos', 'E3260'),
+    ( 3, 'Los Ceibos',         'S/N',  NULL, NULL, 'Concepción del Uruguay', 'Entre Ríos', 'E3260'),
+    ( 4, 'Alberdi',            '952',  NULL, NULL, 'Concepción del Uruguay', 'Entre Ríos', 'E3260'),
+    ( 5, 'Moreno',             '418',  '1',  'A',  'Concepción del Uruguay', 'Entre Ríos', 'E3260'),
+    ( 6, 'Urquiza',            '2105', NULL, NULL, 'Concepción del Uruguay', 'Entre Ríos', 'E3260'),
+    -- Parana (5)
+    ( 7, 'Belgrano',           '1530', NULL, NULL, 'Paraná',                 'Entre Ríos', 'E3100'),
+    ( 8, 'Corrientes',         '675',  '3',  'C',  'Paraná',                 'Entre Ríos', 'E3100'),
+    ( 9, 'Rivadavia',          '2210', NULL, NULL, 'Paraná',                 'Entre Ríos', 'E3100'),
+    (10, 'Laprida',            '340',  '5',  'D',  'Paraná',                 'Entre Ríos', 'E3100'),
+    (11, 'Avenida Ramírez',    '1890', NULL, NULL, 'Paraná',                 'Entre Ríos', 'E3100'),
+    -- Gualeguaychu (3)
+    (12, 'Italia',             '715',  NULL, NULL, 'Gualeguaychú',           'Entre Ríos', 'E2820'),
+    (13, 'Bolívar',            '1022', '4',  'A',  'Gualeguaychú',           'Entre Ríos', 'E2820'),
+    (14, 'Pellegrini',         '258',  NULL, NULL, 'Gualeguaychú',           'Entre Ríos', 'E2820'),
+    -- Concordia (3)
+    (15, 'Entre Ríos',         '1340', NULL, NULL, 'Concordia',              'Entre Ríos', 'E3200'),
+    (16, 'Hipólito Yrigoyen',  '567',  '2',  'B',  'Concordia',              'Entre Ríos', 'E3200'),
+    (17, 'Los Jazmines',       '890',  NULL, NULL, 'Concordia',              'Entre Ríos', 'E3200'),
+    -- Colon (2)
+    (18, 'Paso',               '460',  NULL, NULL, 'Colón',                  'Entre Ríos', 'E3280'),
+    (19, '25 de Mayo',         '1175', '1',  'A',  'Colón',                  'Entre Ríos', 'E3280'),
+    -- Gualeguay (2)
+    (20, 'Jujuy',              '630',  NULL, NULL, 'Gualeguay',              'Entre Ríos', 'E2840'),
+    (21, 'Quintana',           'S/N',  NULL, NULL, 'Gualeguay',              'Entre Ríos', 'E2840'),
+    -- Villaguay (2)
+    (22, 'Garibaldi',          '912',  NULL, NULL, 'Villaguay',              'Entre Ríos', 'E3240'),
+    (23, 'Alsina',             '345',  '2',  'C',  'Villaguay',              'Entre Ríos', 'E3240'),
+    -- Victoria (1)
+    (24, 'Laprida',            '1480', NULL, NULL, 'Victoria',               'Entre Ríos', 'E3153'),
+    -- Nogoya (1)
+    (25, 'Maipú',              '720',  NULL, NULL, 'Nogoyá',                 'Entre Ríos', 'E3150'),
+
+    -- ---------------------------------------------------------------------
+    -- Secretarias (26-30): Parana, Concepcion del Uruguay, Gualeguaychu,
+    --                      Concordia, Colon
+    -- ---------------------------------------------------------------------
+    (26, 'General Ramírez',    '100',  '1',  NULL, 'Paraná',                 'Entre Ríos', 'E3100'),
+    (27, 'Galarza',            '305',  NULL, NULL, 'Concepción del Uruguay', 'Entre Ríos', 'E3260'),
+    (28, 'Ayacucho',           '150',  '2',  NULL, 'Gualeguaychú',           'Entre Ríos', 'E2820'),
+    (29, 'Buenos Aires',       '421',  NULL, NULL, 'Concordia',              'Entre Ríos', 'E3200'),
+    (30, 'Avenida Artigas',    '890',  '1',  NULL, 'Colón',                  'Entre Ríos', 'E3280'),
+
+    -- ---------------------------------------------------------------------
+    -- Fiscalias (31-35): Parana, Concepcion del Uruguay, Concordia,
+    --                    Gualeguay, Villaguay
+    -- ---------------------------------------------------------------------
+    (31, 'Córdoba',            '225',  '1',  NULL, 'Paraná',                 'Entre Ríos', 'E3100'),
+    (32, 'Francia',            '612',  NULL, NULL, 'Concepción del Uruguay', 'Entre Ríos', 'E3260'),
+    (33, 'La Rioja',           '380',  '2',  NULL, 'Concordia',              'Entre Ríos', 'E3200'),
+    (34, 'San Martín',         '540',  NULL, NULL, 'Gualeguay',              'Entre Ríos', 'E2840'),
+    (35, 'Rivadavia',          '275',  '1',  NULL, 'Villaguay',              'Entre Ríos', 'E3240'),
+
+    -- ---------------------------------------------------------------------
+    -- Unidades carcelarias (36-40): Concepcion del Uruguay, Parana,
+    --                               Gualeguaychu, Concordia, Victoria
+    -- (en las afueras: camino rural con kilometro como numero)
+    -- ---------------------------------------------------------------------
+    (36, 'Camino del Alambrado', 'Km 4', NULL, NULL, 'Concepción del Uruguay', 'Entre Ríos', 'E3260'),
+    (37, 'Camino de los Talas',  'Km 9', NULL, NULL, 'Paraná',                 'Entre Ríos', 'E3100'),
+    (38, 'Camino de la Costa',   'Km 3', NULL, NULL, 'Gualeguaychú',           'Entre Ríos', 'E2820'),
+    (39, 'Camino del Arroyo',    'Km 6', NULL, NULL, 'Concordia',              'Entre Ríos', 'E3200'),
+    (40, 'Camino de las Islas',  'Km 7', NULL, NULL, 'Victoria',               'Entre Ríos', 'E3153');
+
+-- =============================================================================
+-- 2. PERSONA (46 filas)
+-- Plan 9.2: 5 jueces + 5 secretarios + 22 acusados + 14 mas (familiares,
+--           duenios de domicilios y encargados).
+--
+-- MAPA DE ROLES (el DNI se asigna por bloques de rol (juez, secretaria, secretario, fiscalia, acusado, familiar ...):
+--
+-- Reparto de datos:
+--   * Nacionalidad: 36 argentinos, 4 uruguayos, 2 paraguayos, 2 brasileros,
+--     1 chileno y 1 boliviano (los 6 valores del enumerado).
+--   * Domicilio principal: 42 de las 46 personas tienen uno, dentro de los
+--     particulares (1 al 25), compartido entre familiares o convivientes; los 25
+--     tienen al menos un residente y nadie vive en los institucionales (26 al 40).
+--     Sin domicilio principal (NULL): 31000005, 40000004, 50000021 y 50000022.
+--   * Fechas de nacimiento relativas a la fecha de ejecucion (plan 9.7), para que
+--     la edad no cambie con el paso del tiempo. Todas las personas son adultas, y
+--     cada padre o madre es muy mayor que su hijo (trg_validar_familiar exige 12
+--     anios como minimo).
+--   * Nivel educativo: se usan 9 de los 10 valores ('Inicial' no es verosimil
+--     para un adulto). Los 4 estados civiles estan representados.
+-- =============================================================================
+
+INSERT INTO persona
+    (dni, nombres, apellidos, fecha_nacimiento, nacionalidad, estado_civil,
+     nivel_educacion, profesion, id_domicilio_principal)
+VALUES
+    -- ---------------------------------------------------------------------
+    -- Jueces (10000001 - 10000005)
+    -- ---------------------------------------------------------------------
+    (10000001, 'Ricardo Daniel',   'Fontana',   (CURRENT_DATE - INTERVAL '58 years 3 months 14 days')::date,  'Argentino', 'Casado',     'UniversitarioCompleto', 'Juez',  7),
+    (10000002, 'Marta Beatriz',    'Olivera',   (CURRENT_DATE - INTERVAL '54 years 9 months 2 days')::date,   'Argentino', 'Divorciado', 'UniversitarioCompleto', 'Jueza', 12),
+    (10000003, 'Héctor Raúl',      'Benítez',   (CURRENT_DATE - INTERVAL '51 years 1 month 20 days')::date,   'Argentino', 'Casado',     'UniversitarioCompleto', 'Juez',  15),
+    (10000004, 'Silvia Graciela',  'Paredes',   (CURRENT_DATE - INTERVAL '47 years 6 months 9 days')::date,   'Argentino', 'Casado',     'UniversitarioCompleto', 'Jueza',  2),
+    (10000005, 'Gustavo Adolfo',   'Lencina',   (CURRENT_DATE - INTERVAL '44 years 11 months 27 days')::date, 'Argentino', 'Soltero',    'UniversitarioCompleto', 'Juez',  18),
+
+    -- ---------------------------------------------------------------------
+    -- Secretarios (20000001 - 20000005): el 2000000N, de la secretaria N
+    -- ---------------------------------------------------------------------
+    (20000001, 'Pablo Andrés',     'Giménez',   (CURRENT_DATE - INTERVAL '45 years 2 months 5 days')::date,   'Argentino', 'Casado',     'UniversitarioCompleto', 'Secretario',   8),
+    (20000002, 'Carolina Inés',    'Duarte',    (CURRENT_DATE - INTERVAL '41 years 8 months 18 days')::date,  'Argentino', 'Soltero',    'UniversitarioCompleto', 'Secretaria',   1),
+    (20000003, 'Federico',         'Almada',    (CURRENT_DATE - INTERVAL '38 years 4 months 11 days')::date,  'Argentino', 'Casado',     'UniversitarioCompleto', 'Secretario',  13),
+    (20000004, 'Lucía Marina',     'Quiroga',   (CURRENT_DATE - INTERVAL '36 years 10 months 23 days')::date, 'Argentino', 'Casado',     'UniversitarioCompleto', 'Secretaria',  16),
+    (20000005, 'Matías Ezequiel',  'Sandoval',  (CURRENT_DATE - INTERVAL '33 years 5 months 30 days')::date,  'Argentino', 'Soltero',    'UniversitarioCompleto', 'Secretario',  19),
+
+    -- ---------------------------------------------------------------------
+    -- Encargados de secretaria (30000001 - 30000005): el 3000000N, de la secretaria N
+    -- ---------------------------------------------------------------------
+    -- 30000001 cumple anios HOY (50); 30000002 cumple anios MANANA (46 hoy, 47 manana)
+    (30000001, 'Norma Susana',     'Acosta',    (CURRENT_DATE - INTERVAL '50 years')::date,                   'Argentino', 'Viudo',      'SecundarioCompleto',    'Administrativa judicial', 7),
+    (30000002, 'Julio César',      'Mansilla',  (CURRENT_DATE - INTERVAL '47 years' + INTERVAL '1 day')::date,'Argentino', 'Casado',     'TerciarioCompleto',     'Empleado judicial',       2),
+    (30000003, 'Graciela Noemí',   'Rossi',     (CURRENT_DATE - INTERVAL '44 years 7 months 3 days')::date,   'Argentino', 'Divorciado', 'UniversitarioCompleto', 'Contadora',               12),
+    (30000004, 'Osvaldo Luis',     'Techera',   (CURRENT_DATE - INTERVAL '39 years 2 months 16 days')::date,  'Argentino', 'Soltero',    'SecundarioCompleto',    'Administrativo',          15),
+    (30000005, 'Valeria Soledad',  'Cabral',    (CURRENT_DATE - INTERVAL '35 years 11 months 8 days')::date,  'Argentino', 'Casado',     'UniversitarioCompleto', 'Abogada',                 18),
+
+    -- ---------------------------------------------------------------------
+    -- Encargados de fiscalia (31000001 - 31000005): el 3100000N, de la fiscalia N
+    -- ---------------------------------------------------------------------
+    (31000001, 'Alberto Ramón',    'Villalba',  (CURRENT_DATE - INTERVAL '56 years 4 months 10 days')::date,  'Argentino', 'Casado',     'UniversitarioCompleto', 'Fiscal', 11),
+    (31000002, 'Mónica Beatriz',   'Ferreyra',  (CURRENT_DATE - INTERVAL '52 years 8 months 25 days')::date,  'Argentino', 'Divorciado', 'UniversitarioCompleto', 'Fiscal',  3),
+    (31000003, 'Sergio Fabián',    'Núñez',     (CURRENT_DATE - INTERVAL '48 years 1 month 12 days')::date,   'Argentino', 'Casado',     'UniversitarioCompleto', 'Fiscal', 17),
+    (31000004, 'Paula Andrea',     'Medina',    (CURRENT_DATE - INTERVAL '43 years 9 months 6 days')::date,   'Argentino', 'Soltero',    'UniversitarioCompleto', 'Fiscal', 21),
+    (31000005, 'Diego Hernán',     'Peralta',   (CURRENT_DATE - INTERVAL '40 years 3 months 19 days')::date,  'Argentino', 'Casado',     'UniversitarioCompleto', 'Fiscal', NULL),
+
+    -- ---------------------------------------------------------------------
+    -- Familiares / duenios sin otro rol (40000001 - 40000004)
+    --   40000001 y 40000002: madre y padre de 50000010 (conviven con el)
+    --   40000003: hermana de 50000012
+    --   40000004: hija de 50000014 (sin domicilio principal cargado)
+    -- ---------------------------------------------------------------------
+    (40000001, 'Elsa Rosa',        'Montiel',   (CURRENT_DATE - INTERVAL '66 years 5 months 12 days')::date,  'Argentino', 'Casado',     'PrimarioCompleto',      'Ama de casa', 5),
+    (40000002, 'Raimundo Esteban', 'Cardozo',   (CURRENT_DATE - INTERVAL '69 years 1 month 3 days')::date,    'Argentino', 'Casado',     'PrimarioIncompleto',    'Jubilado',    5),
+    (40000003, 'Verónica Beatriz', 'Píriz',     (CURRENT_DATE - INTERVAL '38 years 2 months 8 days')::date,   'Uruguayo',  'Soltero',    'TerciarioCompleto',     'Enfermera',  14),
+    (40000004, 'Camila Abril',     'Barrios',   (CURRENT_DATE - INTERVAL '25 years 4 months 1 day')::date,    'Argentino', 'Soltero',    'SecundarioCompleto',    'Estudiante', NULL),
+
+    -- ---------------------------------------------------------------------
+    -- Acusados (50000001 - 50000022)
+    -- ---------------------------------------------------------------------
+    -- Consulta C: hermanos en una misma causa
+    (50000001, 'Leandro Nicolás',  'Roldán',    (CURRENT_DATE - INTERVAL '31 years 2 months 7 days')::date,   'Argentino', 'Soltero',    'SecundarioIncompleto',  'Albañil',    4),
+    (50000002, 'Ezequiel Mauricio','Roldán',    (CURRENT_DATE - INTERVAL '29 years 6 months 21 days')::date,  'Argentino', 'Soltero',    'SecundarioIncompleto',  'Changarín',  4),
+    -- Consulta C: padre e hijo en una misma causa
+    (50000003, 'Domingo Osvaldo',  'Ledesma',   (CURRENT_DATE - INTERVAL '59 years 1 month 15 days')::date,   'Argentino', 'Casado',     'PrimarioCompleto',      'Camionero',  6),
+    (50000004, 'Cristian Damián',  'Ledesma',   (CURRENT_DATE - INTERVAL '33 years 8 months 4 days')::date,   'Argentino', 'Soltero',    'SecundarioCompleto',    'Chofer',     6),
+    -- Consulta C: acusado emparentado con el juez 10000001 (viven en el mismo domicilio)
+    (50000005, 'Joaquín',          'Fontana',   (CURRENT_DATE - INTERVAL '28 years 2 months 19 days')::date,  'Argentino', 'Soltero',    'UniversitarioIncompleto','Comerciante', 7),
+    -- Consulta C: hermanos con el vinculo cargado en un solo sentido
+    (50000006, 'Yamila Belén',     'Acuña',     (CURRENT_DATE - INTERVAL '35 years 7 months 2 days')::date,   'Argentino', 'Soltero',    'SecundarioCompleto',    'Empleada de comercio', 10),
+    (50000007, 'Brian Maximiliano','Acuña',     (CURRENT_DATE - INTERVAL '38 years 11 months 11 days')::date, 'Argentino', 'Casado',     'PrimarioCompleto',      'Pintor',     10),
+    -- Consulta C: hijo y madre, acusados en causas distintas (no deben aparecer)
+    (50000008, 'Matías Gabriel',   'Quintana',  (CURRENT_DATE - INTERVAL '27 years 3 months 25 days')::date,  'Argentino', 'Soltero',    'SecundarioIncompleto',  'Repartidor', 23),
+    (50000009, 'Rosa Elena',       'Quintana',  (CURRENT_DATE - INTERVAL '55 years 10 months 13 days')::date, 'Argentino', 'Viudo',      'PrimarioIncompleto',    'Empleada doméstica', 23),
+    -- Consulta E: condenados en una causa y sobreseidos en otra
+    (50000010, 'Walter Fabián',    'Cardozo',   (CURRENT_DATE - INTERVAL '44 years 4 months 22 days')::date,  'Argentino', 'Divorciado', 'PrimarioCompleto',      'Mecánico',   5),
+    (50000011, 'Marcelo Javier',   'Benega',    (CURRENT_DATE - INTERVAL '36 years 9 months 9 days')::date,   'Paraguayo', 'Casado',     'SecundarioCompleto',    'Electricista', 9),
+    (50000012, 'Gabriel Omar',     'Píriz',     (CURRENT_DATE - INTERVAL '41 years 1 month 28 days')::date,   'Uruguayo',  'Casado',     'SecundarioIncompleto',  'Pescador',   14),
+    -- Consulta E: solo sobreseida
+    (50000013, 'Karina Elizabeth', 'Lombardi',  (CURRENT_DATE - INTERVAL '30 years 5 months 16 days')::date,  'Argentino', 'Soltero',    'TerciarioIncompleto',   'Peluquera',  20),
+    -- Consulta E: condenada en dos causas
+    (50000014, 'Susana Mabel',     'Barrios',   (CURRENT_DATE - INTERVAL '52 years 3 months 8 days')::date,   'Argentino', 'Divorciado', 'PrimarioCompleto',      'Comerciante', 22),
+    -- Resto de los acusados
+    (50000015, 'Nelson Raúl',      'Silveira',  (CURRENT_DATE - INTERVAL '24 years 7 months 14 days')::date,  'Uruguayo',  'Soltero',    'SecundarioIncompleto',  'Peón rural', 9),
+    (50000016, 'Fabio Henrique',   'Oliveira',  (CURRENT_DATE - INTERVAL '46 years 2 months 3 days')::date,   'Brasilero', 'Casado',     'PrimarioCompleto',      'Camionero',  24),
+    (50000017, 'Anderson Luiz',    'Souza',     (CURRENT_DATE - INTERVAL '39 years 10 months 17 days')::date, 'Brasilero', 'Casado',     'SecundarioCompleto',    'Taxista',    24),
+    (50000018, 'Hugo Alberto',     'Maidana',   (CURRENT_DATE - INTERVAL '61 years 5 months 5 days')::date,   'Argentino', 'Viudo',      'SinEscolarizar',        'Cuidacoches', 25),
+    (50000019, 'Claudio Rubén',    'Gauto',     (CURRENT_DATE - INTERVAL '33 years 1 month 30 days')::date,   'Paraguayo', 'Soltero',    'PrimarioIncompleto',    'Pescador',   25),
+    (50000020, 'Ramiro Esteban',   'Cabrera',   (CURRENT_DATE - INTERVAL '48 years 8 months 12 days')::date,  'Uruguayo',  'Casado',     'TerciarioCompleto',     'Contador',   20),
+    (50000021, 'Patricio Iván',    'Mendoza',   (CURRENT_DATE - INTERVAL '26 years 4 months 23 days')::date,  'Boliviano', 'Soltero',    'SecundarioIncompleto',  'Albañil',    NULL),
+    -- Sin domicilio principal: reservado para el condenado a Unidad de la prueba de sp_registrar_condena
+    (50000022, 'Jorge Luis',       'Fuentes',   (CURRENT_DATE - INTERVAL '57 years 9 months 1 day')::date,    'Chileno',   'Casado',     'PrimarioCompleto',      'Comerciante', NULL);
+
+
+-- (las tareas siguientes continuan aca: familiar, duenioDomicilio, juez, ...)
