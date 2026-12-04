@@ -162,17 +162,24 @@ RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$
 DECLARE
-    v_fecha_inicio        DATE;
-    v_fecha_baja          DATE;
-    v_duracion_orig       SMALLINT;
-    v_unidad_orig         INTEGER;
-    v_domicilio_orig      INTEGER;
-    v_id_acusado          INTEGER;
-    v_ultima_fecha        DATE;
-    v_duracion_vigente    SMALLINT;
-    v_unidad_vigente      INTEGER;
-    v_domicilio_vigente   INTEGER;
-    v_domicilio_principal INTEGER;
+    -- Datos originales de la condena
+    v_fecha_inicio_condena      DATE;
+    v_fecha_baja_condena        DATE;
+    v_duracion_original         SMALLINT;
+    v_unidad_original           INTEGER;
+    v_domicilio_original        INTEGER;
+    v_id_acusado                INTEGER;
+
+    -- Historial de modificaciones de la condena
+    v_fecha_ultima_modificacion DATE;
+
+    -- Valores vigentes (los de la ultima modificacion que corresponda, o los originales)
+    v_duracion_vigente          SMALLINT;
+    v_unidad_vigente            INTEGER;
+    v_domicilio_vigente         INTEGER;
+
+    -- Domicilio principal de la persona condenada
+    v_domicilio_principal       INTEGER;
 BEGIN
     -- 1) UPDATE y DELETE: las modificaciones son inmodificables
     IF TG_OP IN ('UPDATE', 'DELETE') THEN
@@ -181,11 +188,11 @@ BEGIN
             TG_OP;
     END IF;
 
-    -- 2) Datos originales de la condena (si no existe, se devuelve NEW para que falle la FK)
+    -- 2) Datos originales de la condena (si no existe, se devuelve NEW y la rechaza la FK)
     SELECT c.fecha_inicio, c.fecha_baja, c.duracion_meses,
            c.id_unidad, c.id_domicilio, c.id_acusado
-      INTO v_fecha_inicio, v_fecha_baja, v_duracion_orig,
-           v_unidad_orig, v_domicilio_orig, v_id_acusado
+      INTO v_fecha_inicio_condena, v_fecha_baja_condena, v_duracion_original,
+           v_unidad_original, v_domicilio_original, v_id_acusado
       FROM condena c
      WHERE c.id_condena = NEW.id_condena;
 
@@ -194,27 +201,27 @@ BEGIN
     END IF;
 
     -- 3) Condiciones comunes: condena activa (fecha_baja nula) y fecha coherente
-    IF v_fecha_baja IS NOT NULL THEN
+    IF v_fecha_baja_condena IS NOT NULL THEN
         RAISE EXCEPTION
             'La condena % no esta activa (dada de baja el %)',
-            NEW.id_condena, v_fecha_baja;
+            NEW.id_condena, v_fecha_baja_condena;
     END IF;
 
-    IF NEW.fecha < v_fecha_inicio THEN
+    IF NEW.fecha < v_fecha_inicio_condena THEN
         RAISE EXCEPTION
             'Fecha inconsistente: la fecha (%) es anterior al inicio de la condena (%)',
-            NEW.fecha, v_fecha_inicio;
+            NEW.fecha, v_fecha_inicio_condena;
     END IF;
 
     SELECT MAX(m.fecha)
-      INTO v_ultima_fecha
+      INTO v_fecha_ultima_modificacion
       FROM modificacionCondena m
      WHERE m.id_condena = NEW.id_condena;
 
-    IF v_ultima_fecha IS NOT NULL AND NEW.fecha < v_ultima_fecha THEN
+    IF v_fecha_ultima_modificacion IS NOT NULL AND NEW.fecha < v_fecha_ultima_modificacion THEN
         RAISE EXCEPTION
             'Fecha inconsistente: la fecha (%) es anterior a la ultima modificacion (%) de la condena %',
-            NEW.fecha, v_ultima_fecha, NEW.id_condena;
+            NEW.fecha, v_fecha_ultima_modificacion, NEW.id_condena;
     END IF;
 
     -- 4) Duracion vigente: la de la ultima Extension o Reduccion, o la original si no hay
@@ -227,36 +234,42 @@ BEGIN
      LIMIT 1;
 
     IF NOT FOUND THEN
-        v_duracion_vigente := v_duracion_orig;
+        v_duracion_vigente := v_duracion_original;
     END IF;
 
     -- 5) Validaciones especificas segun tipo
+    --    (la condicion "duracion_nueva_meses > 0" deja que ck_modif_duracion rechace
+    --    las duraciones no positivas, para que este trigger no pise ese error)
     CASE NEW.tipo
 
         WHEN 'Extension' THEN
-            IF NEW.duracion_nueva_meses > 0 AND NEW.duracion_nueva_meses <= v_duracion_vigente THEN
+            IF NEW.duracion_nueva_meses > 0
+               AND NEW.duracion_nueva_meses <= v_duracion_vigente THEN
                 RAISE EXCEPTION
                     'La extension debe ser mayor a la duracion vigente (condena %: vigente %, informada %)',
                     NEW.id_condena, v_duracion_vigente, NEW.duracion_nueva_meses;
             END IF;
 
         WHEN 'Reduccion' THEN
-            IF NEW.duracion_nueva_meses > 0 AND NEW.duracion_nueva_meses >= v_duracion_vigente THEN
+            IF NEW.duracion_nueva_meses > 0
+               AND NEW.duracion_nueva_meses >= v_duracion_vigente THEN
                 RAISE EXCEPTION
                     'Reduccion invalida: debe ser menor a la duracion vigente (condena %: vigente %, informada %)',
                     NEW.id_condena, v_duracion_vigente, NEW.duracion_nueva_meses;
             END IF;
 
         WHEN 'Traslado' THEN
-            IF NEW.duracion_nueva_meses > 0 AND NEW.duracion_nueva_meses <> v_duracion_vigente THEN
+            IF NEW.duracion_nueva_meses > 0
+               AND NEW.duracion_nueva_meses <> v_duracion_vigente THEN
                 RAISE EXCEPTION
                     'El traslado no altera la duracion (condena %: vigente %, informada %)',
                     NEW.id_condena, v_duracion_vigente, NEW.duracion_nueva_meses;
             END IF;
 
-            -- Solo valida destino si vino exactamente uno informado; si vinieron ambos
-            -- o ninguno, se deja pasar para que lo rechace ck_modif_destino
+            -- Solo valida el destino si vino exactamente uno informado; si vinieron
+            -- ambos o ninguno, se deja pasar para que lo rechace ck_modif_destino
             IF (NEW.id_unidad IS NOT NULL) <> (NEW.id_domicilio IS NOT NULL) THEN
+
                 -- Destino vigente: el del ultimo Traslado, o el original si no hay
                 SELECT m.id_unidad, m.id_domicilio
                   INTO v_unidad_vigente, v_domicilio_vigente
@@ -267,11 +280,12 @@ BEGIN
                  LIMIT 1;
 
                 IF NOT FOUND THEN
-                    v_unidad_vigente    := v_unidad_orig;
-                    v_domicilio_vigente := v_domicilio_orig;
+                    v_unidad_vigente    := v_unidad_original;
+                    v_domicilio_vigente := v_domicilio_original;
                 END IF;
 
-                -- Si traslada a domicilio, debe ser el domicilio principal de la persona
+                -- Aca id_unidad es nulo (exactamente uno informado): es un traslado a
+                -- domicilio, que debe ser el domicilio principal de la persona
                 IF NEW.id_domicilio IS NOT NULL THEN
                     SELECT p.id_domicilio_principal
                       INTO v_domicilio_principal
@@ -279,7 +293,8 @@ BEGIN
                       JOIN persona p ON p.dni = a.dni
                      WHERE a.id_acusado = v_id_acusado;
 
-                    IF v_domicilio_principal IS NULL OR NEW.id_domicilio <> v_domicilio_principal THEN
+                    IF v_domicilio_principal IS NULL
+                       OR NEW.id_domicilio <> v_domicilio_principal THEN
                         RAISE EXCEPTION
                             'Debe ser el domicilio principal de la persona (se informo %, principal: %)',
                             NEW.id_domicilio, COALESCE(v_domicilio_principal::text, 'ninguno');
@@ -287,13 +302,19 @@ BEGIN
                 END IF;
 
                 -- El destino nuevo debe ser distinto del vigente
-                IF NEW.id_unidad IS NOT DISTINCT FROM v_unidad_vigente
-                   AND NEW.id_domicilio IS NOT DISTINCT FROM v_domicilio_vigente THEN
+                -- (IS NOT DISTINCT FROM trata dos NULL como iguales; con "=" daria NULL)
+                IF (NEW.id_unidad, NEW.id_domicilio)
+                       IS NOT DISTINCT FROM (v_unidad_vigente, v_domicilio_vigente) THEN
                     RAISE EXCEPTION
-                        'El destino no cambia respecto del vigente en la condena %',
+                        'El traslado debe cambiar el destino vigente de la condena %',
                         NEW.id_condena;
                 END IF;
             END IF;
+
+        ELSE
+            -- tipo nulo: lo rechaza el NOT NULL de la tabla. Sin esta rama, el CASE
+            -- fallaria con "case not found" antes de que el NOT NULL llegue a evaluarse.
+            NULL;
 
     END CASE;
 
