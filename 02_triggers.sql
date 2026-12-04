@@ -427,13 +427,14 @@ BEGIN
                 'La condena % solo admite su baja (fecha_baja y motivo_baja), el resto de los campos solo se pueden modificar en la tabla modificacionCondena',
                 OLD.id_condena;
         END IF;
+	END IF;
 
         -- Si ya tenia baja registrada, no se permite modificarla ni quitarla
 		IF OLD.fecha_baja IS NOT NULL OR OLD.motivo_baja IS NOT NULL THEN
 			RAISE EXCEPTION
 			'La condena % ya fue dada de baja: no se puede reactivar ni modificar',
 			OLD.id_condena;
-		END IF
+		END IF;
 
         IF NEW.motivo_baja IS NOT NULL AND btrim(NEW.motivo_baja) = '' THEN
             RAISE EXCEPTION
@@ -443,7 +444,7 @@ BEGIN
 
 	  -- fecha_baja no anterior a la ultima modificacion registrada
 		IF NEW.fecha_baja IS NOT NULL THEN
-			SELECT MAX(fecha_modificacion)
+			SELECT MAX(fecha)
 			  INTO v_ultima_modif
 			  FROM modificacionCondena
 			 WHERE id_condena = OLD.id_condena;
