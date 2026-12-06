@@ -283,3 +283,18 @@ VALUES
     (5, 'Secretaría de Garantías',       30, 30000005); -- Colon
 
 
+-- =============================================================================
+-- 9. UNIDADCARCELARIA (5 filas)
+-- Plan 9.2 y 9.3: 5 unidades carcelarias, cada una con su domicilio
+--                 institucional unico (36 al 40, restriccion uq_unidad_domicilio).
+-- Su nombre es su localidad para simplificarlo.
+-- =============================================================================
+
+INSERT INTO unidadCarcelaria
+    (id_unidad, nombre, id_domicilio)
+VALUES
+    (1, 'Unidad Penal N° 1 - Concepción del Uruguay', 36),
+    (2, 'Unidad Penal N° 2 - Paraná',                 37),
+    (3, 'Unidad Penal N° 3 - Gualeguaychú',           38),
+    (4, 'Unidad Penal N° 4 - Concordia',              39),
+    (5, 'Unidad Penal N° 5 - Victoria',               40);
