@@ -198,6 +198,92 @@ VALUES
     (50000022, 'Jorge Luis',       'Fuentes',   (CURRENT_DATE - INTERVAL '57 years 9 months 1 day')::date,    'Chileno',   'Casado',     'PrimarioCompleto',      'Comerciante', NULL);
 
 -- =============================================================================
+-- 4. DUENIODOMICILIO (33 filas)
+-- Plan 9.2: 25 duenios actuales (fecha_fin nula) y 8 anteriores (con fecha_fin).
+--
+-- Reparto de datos:
+--   * Domicilio 1: 2 duenios anteriores + 1 actual.
+--   * Domicilios 2 al 7: 1 duenio anterior + 1 actual cada uno.
+--   * Domicilios 8 al 25: solo 1 duenio actual cada uno.
+--   * Cada periodo anterior cierra un dia antes del inicio del siguiente (asi
+--     cumple trg_validar_duenio_domicilio sin problemas).
+--   * Fechas relativas a la fecha de ejecucion. Todos los titulares
+--     son mayores de edad (25 anios o mas) en la fecha_inicio de su periodo, y
+--     cada duenio actual reside en ese domicilio (id_domicilio_principal).
+-- =============================================================================
+
+INSERT INTO duenioDomicilio
+    (id_duenio_domicilio, fecha_inicio, fecha_fin, dni, id_domicilio)
+VALUES
+    -- ---------------------------------------------------------------------
+    -- Domicilio 1: 2 duenios anteriores + 1 actual (filas 1 a 3)
+    -- ---------------------------------------------------------------------
+    ( 1, (CURRENT_DATE - INTERVAL '12 years')::date,          (CURRENT_DATE - INTERVAL '8 years')::date - 1,           40000001,  1),
+    ( 2, (CURRENT_DATE - INTERVAL '8 years')::date,           (CURRENT_DATE - INTERVAL '4 years')::date - 1,           50000022,  1),
+    ( 3, (CURRENT_DATE - INTERVAL '4 years')::date,           NULL,                                                    20000002,  1),
+
+    -- ---------------------------------------------------------------------
+    -- Domicilios 2 a 7: 1 duenio anterior + 1 actual c/u (filas 4 a 15)
+    -- ---------------------------------------------------------------------
+    ( 4, (CURRENT_DATE - INTERVAL '10 years')::date,          (CURRENT_DATE - INTERVAL '5 years')::date - 1,           30000002,  2),
+    ( 5, (CURRENT_DATE - INTERVAL '5 years')::date,           NULL,                                                    10000004,  2),
+    ( 6, (CURRENT_DATE - INTERVAL '9 years 6 months')::date,  (CURRENT_DATE - INTERVAL '4 years 6 months')::date - 1,  30000001,  3),
+    ( 7, (CURRENT_DATE - INTERVAL '4 years 6 months')::date,  NULL,                                                    31000002,  3),
+    ( 8, (CURRENT_DATE - INTERVAL '11 years')::date,          (CURRENT_DATE - INTERVAL '6 years')::date - 1,           30000003,  4),
+    ( 9, (CURRENT_DATE - INTERVAL '6 years')::date,           NULL,                                                    50000001,  4),
+    -- Domicilio 5: traspaso familiar de padre (40000002) a hijo (50000010)
+    (10, (CURRENT_DATE - INTERVAL '8 years 6 months')::date,  (CURRENT_DATE - INTERVAL '3 years 6 months')::date - 1,  40000002,  5),
+    (11, (CURRENT_DATE - INTERVAL '3 years 6 months')::date,  NULL,                                                    50000010,  5),
+    (12, (CURRENT_DATE - INTERVAL '7 years')::date,           (CURRENT_DATE - INTERVAL '2 years 6 months')::date - 1,  31000005,  6),
+    (13, (CURRENT_DATE - INTERVAL '2 years 6 months')::date,  NULL,                                                    50000003,  6),
+    (14, (CURRENT_DATE - INTERVAL '10 years 6 months')::date, (CURRENT_DATE - INTERVAL '5 years 6 months')::date - 1,  30000004,  7),
+    (15, (CURRENT_DATE - INTERVAL '5 years 6 months')::date,  NULL,                                                    10000001,  7),
+
+    -- ---------------------------------------------------------------------
+    -- Domicilios 8 a 25: solo duenio actual (filas 16 a 33)
+    -- ---------------------------------------------------------------------
+    (16, (CURRENT_DATE - INTERVAL '9 years')::date,           NULL, 20000001,  8),
+    (17, (CURRENT_DATE - INTERVAL '8 years 3 months')::date,  NULL, 50000011,  9),
+    (18, (CURRENT_DATE - INTERVAL '7 years 6 months')::date,  NULL, 50000007, 10),
+    (19, (CURRENT_DATE - INTERVAL '6 years 9 months')::date,  NULL, 31000001, 11),
+    (20, (CURRENT_DATE - INTERVAL '6 years')::date,           NULL, 10000002, 12),
+    (21, (CURRENT_DATE - INTERVAL '5 years 8 months')::date,  NULL, 20000003, 13),
+    (22, (CURRENT_DATE - INTERVAL '5 years 2 months')::date,  NULL, 50000012, 14),
+    (23, (CURRENT_DATE - INTERVAL '4 years 9 months')::date,  NULL, 10000003, 15),
+    (24, (CURRENT_DATE - INTERVAL '4 years 3 months')::date,  NULL, 20000004, 16),
+    (25, (CURRENT_DATE - INTERVAL '3 years 10 months')::date, NULL, 31000003, 17),
+    (26, (CURRENT_DATE - INTERVAL '3 years 4 months')::date,  NULL, 10000005, 18),
+    (27, (CURRENT_DATE - INTERVAL '2 years 11 months')::date, NULL, 20000005, 19),
+    (28, (CURRENT_DATE - INTERVAL '2 years 5 months')::date,  NULL, 50000020, 20),
+    (29, (CURRENT_DATE - INTERVAL '2 years')::date,           NULL, 31000004, 21),
+    (30, (CURRENT_DATE - INTERVAL '1 year 8 months')::date,   NULL, 50000014, 22),
+    (31, (CURRENT_DATE - INTERVAL '1 year 4 months')::date,   NULL, 50000009, 23),
+    (32, (CURRENT_DATE - INTERVAL '1 year')::date,            NULL, 50000016, 24),
+    (33, (CURRENT_DATE - INTERVAL '8 months')::date,          NULL, 50000018, 25);
+
+-- =============================================================================
+-- 6. SECRETARIA (5 filas).
+-- Plan 9.2 y 9.3: 5 secretarias judiciales, cada una con su domicilio
+--                 institucional (26 al 30) y su encargado (30000001 al 30000005).
+-- =============================================================================
+
+INSERT INTO secretaria
+    (id_secretaria, nombre, id_domicilio, dni_encargado)
+VALUES
+    -- ---------------------------------------------------------------------
+    -- Secretarias con causas asignadas en el paso 10 (causaJudicial)
+    -- ---------------------------------------------------------------------
+    (1, 'Secretaría Penal 1',            26, 30000001), -- Parana
+    (2, 'Secretaría Penal 2',            27, 30000002), -- Concepcion del Uruguay
+    (3, 'Secretaría Correccional 1',     28, 30000003), -- Gualeguaychu
+    (4, 'Secretaría de Ejecución Penal', 29, 30000004), -- Concordia
+    -- ---------------------------------------------------------------------
+    -- Secretaria sin causas (se usa para probar 0 filas en consulta A)
+    -- ---------------------------------------------------------------------
+    (5, 'Secretaría de Garantías',       30, 30000005); -- Colon
+
+
+-- =============================================================================
 -- 9. UNIDADCARCELARIA (5 filas)
 -- Plan 9.2 y 9.3: 5 unidades carcelarias, cada una con su domicilio
 --                 institucional unico (36 al 40, restriccion uq_unidad_domicilio).
