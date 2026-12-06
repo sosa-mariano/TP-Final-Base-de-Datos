@@ -260,3 +260,26 @@ VALUES
     (31, (CURRENT_DATE - INTERVAL '1 year 4 months')::date,   NULL, 50000009, 23),
     (32, (CURRENT_DATE - INTERVAL '1 year')::date,            NULL, 50000016, 24),
     (33, (CURRENT_DATE - INTERVAL '8 months')::date,          NULL, 50000018, 25);
+
+-- =============================================================================
+-- 6. SECRETARIA (5 filas).
+-- Plan 9.2 y 9.3: 5 secretarias judiciales, cada una con su domicilio
+--                 institucional (26 al 30) y su encargado (30000001 al 30000005).
+-- =============================================================================
+
+INSERT INTO secretaria
+    (id_secretaria, nombre, id_domicilio, dni_encargado)
+VALUES
+    -- ---------------------------------------------------------------------
+    -- Secretarias con causas asignadas en el paso 10 (causaJudicial)
+    -- ---------------------------------------------------------------------
+    (1, 'Secretaría Penal 1',            26, 30000001), -- Parana
+    (2, 'Secretaría Penal 2',            27, 30000002), -- Concepcion del Uruguay
+    (3, 'Secretaría Correccional 1',     28, 30000003), -- Gualeguaychu
+    (4, 'Secretaría de Ejecución Penal', 29, 30000004), -- Concordia
+    -- ---------------------------------------------------------------------
+    -- Secretaria sin causas (se usa para probar 0 filas en consulta A)
+    -- ---------------------------------------------------------------------
+    (5, 'Secretaría de Garantías',       30, 30000005); -- Colon
+
+
