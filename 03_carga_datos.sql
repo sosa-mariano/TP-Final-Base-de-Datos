@@ -282,6 +282,20 @@ VALUES
     -- ---------------------------------------------------------------------
     (5, 'Secretaría de Garantías',       30, 30000005); -- Colon
 
+-- =============================================================================
+-- 8. FISCALIA (5 filas)
+-- Plan 9.2 y 9.3: 5 fiscalias, cada una con su domicilio institucional (31 al 35)
+--                 y su encargado (31000001 al 31000005).
+-- =============================================================================
+
+INSERT INTO fiscalia
+    (id_fiscalia, nombre, id_domicilio, dni_encargado)
+VALUES
+    (1, 'Fiscalía Penal 1 - Paraná',                 31, 31000001),
+    (2, 'Fiscalía Penal 2 - Concepción del Uruguay', 32, 31000002),
+    (3, 'Fiscalía Correccional - Concordia',         33, 31000003),
+    (4, 'Fiscalía de Investigación - Gualeguay',     34, 31000004),
+    (5, 'Fiscalía de Instrucción - Villaguay',       35, 31000005);
 
 -- =============================================================================
 -- 9. UNIDADCARCELARIA (5 filas)
@@ -298,18 +312,3 @@ VALUES
     (3, 'Unidad Penal N° 3 - Gualeguaychú',           38),
     (4, 'Unidad Penal N° 4 - Concordia',              39),
     (5, 'Unidad Penal N° 5 - Victoria',               40);
-
--- =============================================================================
--- 8. FISCALIA (5 filas)
--- Plan 9.2 y 9.3: 5 fiscalias, cada una con su domicilio institucional (31 al 35)
---                 y su encargado (31000001 al 31000005).
--- =============================================================================
-
-INSERT INTO fiscalia
-    (id_fiscalia, nombre, id_domicilio, dni_encargado)
-VALUES
-    (1, 'Fiscalía Penal 1 - Paraná',                 31, 31000001),
-    (2, 'Fiscalía Penal 2 - Concepción del Uruguay', 32, 31000002),
-    (3, 'Fiscalía Correccional - Concordia',         33, 31000003),
-    (4, 'Fiscalía de Investigación - Gualeguay',     34, 31000004),
-    (5, 'Fiscalía de Instrucción - Villaguay',       35, 31000005);
