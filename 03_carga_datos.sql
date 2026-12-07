@@ -197,6 +197,90 @@ VALUES
     -- Sin domicilio principal: reservado para el condenado a Unidad de la prueba de sp_registrar_condena
     (50000022, 'Jorge Luis',       'Fuentes',   (CURRENT_DATE - INTERVAL '57 years 9 months 1 day')::date,    'Chileno',   'Casado',     'PrimarioCompleto',      'Comerciante', NULL);
 
+
+-- =============================================================================
+-- 3. FAMILIAR (18 filas)
+-- Plan 9.2: cubre los 6 parentescos, con algunos vinculos cargados en un solo
+--           sentido. Plan 9.4 (paso 3): fechas de nacimiento coherentes con
+--           trg_validar_familiar (ya cargadas en persona).
+--
+-- Como se lee cada fila:
+--   (dni_persona, dni_familiar, parentesco)  =  "dni_familiar es <parentesco>
+--   de dni_persona". Ej.: (50000004, 50000003, 'Padre') = 50000003 es el
+--   padre de 50000004.
+--
+-- Reparto de datos:
+--   * Consulta C (v_causas_con_familiares): 4 vinculos son los que la
+--     consulta debe encontrar:
+--       - Roldan:           hermanos acusados            (ambos sentidos)
+--       - Ledesma:          padre e hijo acusados        (ambos sentidos)
+--       - Fontana:          acusado e hijo del juez 1    (ambos sentidos)
+--       - Acuña:            hermanos acusados            (UN SOLO sentido)
+
+--   * Al cargar causaJudicial y acusado (T41 y T42): los 4 vinculos de la
+--     consulta C deben quedar dentro de la misma causa y los demas vinculos
+--     entre acusados (Quintana) en causas distintas.
+-- =============================================================================
+
+INSERT INTO familiar
+    (dni_persona, dni_familiar, parentesco)
+VALUES
+    -- ---------------------------------------------------------------------
+    -- Consulta C: hermanos Roldan acusados, vinculo en los dos sentidos
+    -- ---------------------------------------------------------------------
+    (50000001, 50000002, 'Hermano'),
+    (50000002, 50000001, 'Hermano'),
+
+    -- ---------------------------------------------------------------------
+    -- Consulta C: padre e hijo acusados, dos sentidos
+    -- ---------------------------------------------------------------------
+    (50000004, 50000003, 'Padre'),     -- Domingo Ledesma es padre de Cristian
+    (50000003, 50000004, 'Hijo'),      -- Cristian Ledesma es hijo de Domingo
+
+    -- ---------------------------------------------------------------------
+    -- Consulta C: acusado emparentado con el juez 10000001, dos sentidos
+    -- ---------------------------------------------------------------------
+    (50000005, 10000001, 'Padre'),     -- el juez Ricardo Fontana es padre de Joaquin
+    (10000001, 50000005, 'Hijo'),      -- Joaquin Fontana es hijo del juez
+
+    -- ---------------------------------------------------------------------
+    -- Consulta C: hermanos acusados con el vinculo cargado en UN SOLO sentido
+    -- ---------------------------------------------------------------------
+    (50000006, 50000007, 'Hermano'),   -- Brian Acuña es hermano de Yamila
+
+    -- ---------------------------------------------------------------------
+    -- Hijo y madre acusados en causas DISTINTAS: no deben aparecer en C
+    -- ---------------------------------------------------------------------
+    (50000008, 50000009, 'Madre'),     -- Rosa Quintana es madre de Matias
+    (50000009, 50000008, 'Hijo'),      -- Matias Quintana es hijo de Rosa
+
+    -- ---------------------------------------------------------------------
+    -- Familia de Walter Cardozo (50000010), que convive con sus padres
+    -- ---------------------------------------------------------------------
+    (50000010, 40000001, 'Madre'),     -- Elsa Montiel es madre de Walter
+    (50000010, 40000002, 'Padre'),     -- Raimundo Cardozo es padre de Walter
+    (40000001, 50000010, 'Hijo'),      -- Walter es hijo de Elsa
+    (40000002, 50000010, 'Hijo'),      -- Walter es hijo de Raimundo
+
+    -- ---------------------------------------------------------------------
+    -- Hermanos Pirez: Gabriel (acusado) y Veronica (no
+    -- involucrada en ninguna causa)
+    -- ---------------------------------------------------------------------
+    (50000012, 40000003, 'Hermana'),   -- Veronica Piriz es hermana de Gabriel
+    (40000003, 50000012, 'Hermano'),   -- Gabriel Piriz es hermano de Veronica
+
+    -- ---------------------------------------------------------------------
+    -- Madre e hija Barrios: Susana (acusada) y Camila (involucrada)
+    -- ---------------------------------------------------------------------
+    (50000014, 40000004, 'Hija'),      -- Camila Barrios es hija de Susana
+    (40000004, 50000014, 'Madre'),     -- Susana Barrios es madre de Camila
+
+    -- ---------------------------------------------------------------------
+    -- Fiscales hermanos, en un solo sentido. Ninguno participa de
+    -- una causa, asi que no afecta a la consulta C.
+    -- ---------------------------------------------------------------------
+    (31000004, 31000003, 'Hermano');   -- Sergio Nuñez es hermano de Paula Medina
+
 -- =============================================================================
 -- 4. DUENIODOMICILIO (33 filas)
 -- Plan 9.2: 25 duenios actuales (fecha_fin nula) y 8 anteriores (con fecha_fin).
@@ -262,6 +346,20 @@ VALUES
     (33, (CURRENT_DATE - INTERVAL '8 months')::date,          NULL, 50000018, 25);
 
 -- =============================================================================
+-- 5. JUEZ (5 filas)
+-- Plan 9.2, 9.3 y 9.4 (paso 5): 5 jueces ya cargados en persona.
+-- =============================================================================
+
+INSERT INTO juez
+    (dni)
+VALUES
+    (10000001), -- Ricardo Daniel Fontana
+    (10000002), -- Marta Beatriz Olivera
+    (10000003), -- Héctor Raúl Benítez
+    (10000004), -- Silvia Graciela Paredes
+    (10000005); -- Gustavo Adolfo Lencina
+    
+-- =============================================================================
 -- 6. SECRETARIA (5 filas).
 -- Plan 9.2 y 9.3: 5 secretarias judiciales, cada una con su domicilio
 --                 institucional (26 al 30) y su encargado (30000001 al 30000005).
@@ -282,6 +380,21 @@ VALUES
     -- ---------------------------------------------------------------------
     (5, 'Secretaría de Garantías',       30, 30000005); -- Colon
 
+-- =============================================================================
+-- 7. SECRETARIO (5 filas)
+-- Plan 9.2, 9.3 y 9.4 (paso 7): 5 secretarios ya cargados en persona,
+-- asignados cada uno a su secretaria (1 a 5).
+-- =============================================================================
+
+INSERT INTO secretario
+    (dni, id_secretaria)
+VALUES
+    (20000001, 1), -- Pablo Andrés Giménez -> Secretaría Penal 1
+    (20000002, 2), -- Carolina Inés Duarte -> Secretaría Penal 2
+    (20000003, 3), -- Federico Almada -> Secretaría Correccional 1
+    (20000004, 4), -- Lucía Marina Quiroga -> Secretaría de Ejecución Penal
+    (20000005, 5); -- Matías Ezequiel Sandoval -> Secretaría de Garantías
+    
 -- =============================================================================
 -- 8. FISCALIA (5 filas)
 -- Plan 9.2 y 9.3: 5 fiscalias, cada una con su domicilio institucional (31 al 35)
