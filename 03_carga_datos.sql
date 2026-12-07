@@ -425,3 +425,66 @@ VALUES
     (3, 'Unidad Penal N° 3 - Gualeguaychú',           38),
     (4, 'Unidad Penal N° 4 - Concordia',              39),
     (5, 'Unidad Penal N° 5 - Victoria',               40);
+
+-- =============================================================================
+-- 11. ACUSADO (26 filas)
+-- Plan 9.2: 26 acusados correspondientes a 22 personas (50000001 a 50000022),
+--           con 4 personas acusadas en dos causas (50000010, 50000011,
+--           50000012 y 50000014).
+-- Plan 9.4 (paso 11) y 9.6:
+--   * Se cargan todos los acusados de las 15 causas antes de registrar estados
+--     de resolucion en el paso 12 (no se admiten altas en causas resueltas).
+--   * fecha_resolucion va en NULL: la completa trg_cerrar_resolucion en paso 12.
+--   * El estado inicial 'Indagado' NO se inserta a mano: trg_validar_acusado_alta
+--     genera automaticamente las 26 filas iniciales (id_estado_acusado 1 a 26)
+--     en historialEstadoAcusado con la fecha_alta de cada causa.
+-- =============================================================================
+
+INSERT INTO acusado
+    (id_acusado, fecha_resolucion, dni, numero_registro)
+VALUES
+    -- ---------------------------------------------------------------------
+    -- Secretaria 1 - Causas dentro de los ultimos 6 meses (causas 1 a 5: 6 filas)
+    -- ---------------------------------------------------------------------
+    ( 1, NULL, 50000001,  1), 
+    ( 2, NULL, 50000002,  1),
+    ( 3, NULL, 50000013,  2), 
+    ( 4, NULL, 50000005,  3),
+    ( 5, NULL, 50000015,  4),
+    ( 6, NULL, 50000021,  5),
+
+    -- ---------------------------------------------------------------------
+    -- Secretaria 1 - Causas anteriores a los 6 meses (causas 6 y 7)
+    -- ---------------------------------------------------------------------
+    ( 7, NULL, 50000006,  6),
+    ( 8, NULL, 50000007,  6),
+    ( 9, NULL, 50000010,  7),
+    (10, NULL, 50000011,  7),
+    (11, NULL, 50000020,  7),
+
+    -- ---------------------------------------------------------------------
+    -- Secretaria 2 (causas 8 a 11)
+    -- ---------------------------------------------------------------------
+    (12, NULL, 50000012,  8),
+    (13, NULL, 50000003,  9),
+    (14, NULL, 50000004,  9),
+    (15, NULL, 50000014, 10),
+    (16, NULL, 50000010, 10),
+    (17, NULL, 50000008, 11),
+    (18, NULL, 50000011, 11),
+
+    -- ---------------------------------------------------------------------
+    -- Secretaria 3 (causas 12 y 13)
+    -- ---------------------------------------------------------------------
+    (19, NULL, 50000009, 12),
+    (20, NULL, 50000016, 12),
+    (21, NULL, 50000012, 12),
+    (22, NULL, 50000014, 13),
+    (23, NULL, 50000017, 13),
+
+    -- ---------------------------------------------------------------------
+    -- Secretaria 4 (causas 14 y 15)
+    -- ---------------------------------------------------------------------
+    (24, NULL, 50000018, 14),
+    (25, NULL, 50000022, 14),
+    (26, NULL, 50000019, 15);
