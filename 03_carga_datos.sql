@@ -346,6 +346,20 @@ VALUES
     (33, (CURRENT_DATE - INTERVAL '8 months')::date,          NULL, 50000018, 25);
 
 -- =============================================================================
+-- 5. JUEZ (5 filas)
+-- Plan 9.2, 9.3 y 9.4 (paso 5): 5 jueces ya cargados en persona.
+-- =============================================================================
+
+INSERT INTO juez
+    (dni)
+VALUES
+    (10000001), -- Ricardo Daniel Fontana
+    (10000002), -- Marta Beatriz Olivera
+    (10000003), -- Héctor Raúl Benítez
+    (10000004), -- Silvia Graciela Paredes
+    (10000005); -- Gustavo Adolfo Lencina
+    
+-- =============================================================================
 -- 6. SECRETARIA (5 filas).
 -- Plan 9.2 y 9.3: 5 secretarias judiciales, cada una con su domicilio
 --                 institucional (26 al 30) y su encargado (30000001 al 30000005).
