@@ -380,6 +380,20 @@ VALUES
     -- ---------------------------------------------------------------------
     (5, 'Secretaría de Garantías',       30, 30000005); -- Colon
 
+-- =============================================================================
+-- 7. SECRETARIO (5 filas)
+-- Plan 9.2, 9.3 y 9.4 (paso 7): 5 secretarios ya cargados en persona,
+-- asignados cada uno a su secretaria (1 a 5).
+-- =============================================================================
+
+INSERT INTO secretario
+    (dni, id_secretaria)
+VALUES
+    (20000001, 1), -- Pablo Andrés Giménez -> Secretaría Penal 1
+    (20000002, 2), -- Carolina Inés Duarte -> Secretaría Penal 2
+    (20000003, 3), -- Federico Almada -> Secretaría Correccional 1
+    (20000004, 4), -- Lucía Marina Quiroga -> Secretaría de Ejecución Penal
+    (20000005, 5); -- Matías Ezequiel Sandoval -> Secretaría de Garantías
 
 -- =============================================================================
 -- 9. UNIDADCARCELARIA (5 filas)
