@@ -637,3 +637,139 @@ VALUES
     (66, 'Condenado',  (CURRENT_DATE - INTERVAL '6 months')::date,          24),
     (67, 'Procesado',  (CURRENT_DATE - INTERVAL '9 months')::date,          25),
     (68, 'Condenado',  (CURRENT_DATE - INTERVAL '6 months')::date,          25);
+
+-- =============================================================================
+-- 13. CONDENA (15 filas)
+-- Plan 9.2: 15 condenas, una por cada acusado condenado (9 de modalidad Unidad
+--           y 6 de modalidad Domiciliaria).
+-- Plan 9.4 (paso 13), 9.5 y 9.6:
+--   * Todas las fechas de inicio son posteriores a la fecha en que el acusado
+--     paso a estado Condenado en el paso 12 (trg_validar_alta_condena).
+--   * fecha_fin se calcula exactamente como fecha_inicio + duracion_meses meses
+--     para cumplir la restriccion ck_condena_fecha_fin en cualquier fecha.
+--   * Las condenas domiciliarias utilizan el domicilio principal cargado en
+--     persona para cada condenado; las de unidad utilizan las unidades 1 a 5.
+--   * Todas nacen sin baja (fecha_baja y motivo_baja en NULL) porque el trigger
+--     trg_validar_alta_condena exige que una condena nueva nazca activa.
+--   * La baja de la condena 12 (domiciliaria con baja de la consulta D) se
+--     registra mediante UPDATE al final de este bloque. La baja de la condena 7
+--     (unidad con 4 traslados y baja de la consulta F) se aplicara al final del
+--     paso 14, luego de cargar sus traslados.
+-- =============================================================================
+
+INSERT INTO condena
+    (id_condena, modalidad, duracion_meses, fecha_inicio, fecha_fin,
+     fecha_baja, motivo_baja, id_acusado, id_unidad, id_domicilio)
+VALUES
+    -- ---------------------------------------------------------------------
+    -- Secretaria 1 (causas 1, 6 y 7)
+    -- ---------------------------------------------------------------------
+    -- Condena 1: domiciliaria vigente (acusado 1, domicilio 4).
+    ( 1, 'Domiciliaria', 24,
+      (CURRENT_DATE - INTERVAL '2 months')::date,
+      ((CURRENT_DATE - INTERVAL '2 months')::date + 24 * INTERVAL '1 month')::date,
+      NULL, NULL,  1, NULL,  4),
+
+    -- Condena 2: unidad sin modificaciones (acusado 7, unidad 1).
+    ( 2, 'Unidad', 36,
+      (CURRENT_DATE - INTERVAL '3 months')::date,
+      ((CURRENT_DATE - INTERVAL '3 months')::date + 36 * INTERVAL '1 month')::date,
+      NULL, NULL,  7,    1, NULL),
+
+    -- Condena 3: unidad en secretaria 1 (tendra 6 extensiones/reducciones).
+    ( 3, 'Unidad', 48,
+      (CURRENT_DATE - INTERVAL '3 years')::date,
+      ((CURRENT_DATE - INTERVAL '3 years')::date + 48 * INTERVAL '1 month')::date,
+      NULL, NULL,  9,    1, NULL),
+
+    -- Condena 4: unidad vencida en secretaria 1
+    -- (tendra 4 extensiones/reducciones y 3 traslados a unidad).
+    ( 4, 'Unidad', 24,
+      (CURRENT_DATE - INTERVAL '3 years')::date,
+      ((CURRENT_DATE - INTERVAL '3 years')::date + 24 * INTERVAL '1 month')::date,
+      NULL, NULL, 10,    2, NULL),
+
+    -- Condena 5: unidad en secretaria 1 (tendra 5 extensiones/reducciones).
+    ( 5, 'Unidad', 36,
+      (CURRENT_DATE - INTERVAL '2 years 10 months')::date,
+      ((CURRENT_DATE - INTERVAL '2 years 10 months')::date + 36 * INTERVAL '1 month')::date,
+      NULL, NULL, 11,    3, NULL),
+
+    -- ---------------------------------------------------------------------
+    -- Secretaria 2 (causas 8, 9 y 10)
+    -- ---------------------------------------------------------------------
+    -- Condena 6: unidad vencida sin baja en secretaria 2
+    -- (tendra 5 extensiones/reducciones y 4 traslados a unidad).
+    ( 6, 'Unidad', 24,
+      (CURRENT_DATE - INTERVAL '3 years 4 months')::date,
+      ((CURRENT_DATE - INTERVAL '3 years 4 months')::date + 24 * INTERVAL '1 month')::date,
+      NULL, NULL, 12,    1, NULL),
+
+    -- Condena 7: unidad vencida con baja
+    -- (tendra 4 traslados a unidad en el paso 14 y luego se dara de baja).
+    ( 7, 'Unidad', 24,
+      (CURRENT_DATE - INTERVAL '2 years 6 months')::date,
+      ((CURRENT_DATE - INTERVAL '2 years 6 months')::date + 24 * INTERVAL '1 month')::date,
+      NULL, NULL, 13,    2, NULL),
+
+    -- Condena 8: domiciliaria vigente (acusado 14, domicilio 6)
+    ( 8, 'Domiciliaria', 48,
+      (CURRENT_DATE - INTERVAL '2 years 4 months')::date,
+      ((CURRENT_DATE - INTERVAL '2 years 4 months')::date + 48 * INTERVAL '1 month')::date,
+      NULL, NULL, 14, NULL,  6),
+
+    -- Condena 9 (tendra 4 traslados y 1 extension que lleva la fecha de fin vigente al futuro
+	-- para que todavia no venza)
+    ( 9, 'Unidad', 20,
+      (CURRENT_DATE - INTERVAL '2 years')::date,
+      ((CURRENT_DATE - INTERVAL '2 years')::date + 20 * INTERVAL '1 month')::date,
+      NULL, NULL, 15,    3, NULL),
+
+    -- ---------------------------------------------------------------------
+    -- Secretaria 3 (causas 12 y 13)
+    -- ---------------------------------------------------------------------
+    -- Condena 10: unidad que sera trasladada a domicilio
+    -- (Funciona para comprobar v_condena_vigente).
+    (10, 'Unidad', 36,
+      (CURRENT_DATE - INTERVAL '1 year 6 months')::date,
+      ((CURRENT_DATE - INTERVAL '1 year 6 months')::date + 36 * INTERVAL '1 month')::date,
+      NULL, NULL, 19,    4, NULL),
+
+    -- Condena 11: domiciliaria que sera trasladada a unidad
+    (11, 'Domiciliaria', 36,
+      (CURRENT_DATE - INTERVAL '1 year 5 months')::date,
+      ((CURRENT_DATE - INTERVAL '1 year 5 months')::date + 36 * INTERVAL '1 month')::date,
+      NULL, NULL, 20, NULL, 24),
+
+    -- Condena 12: domiciliaria con baja (acusado 22, domicilio 22)
+    (12, 'Domiciliaria', 24,
+      (CURRENT_DATE - INTERVAL '1 year')::date,
+      ((CURRENT_DATE - INTERVAL '1 year')::date + 24 * INTERVAL '1 month')::date,
+      NULL, NULL, 22, NULL, 22),
+
+    -- Condena 13: domiciliaria vencida sin baja (acusado 23, domicilio 24)
+    (13, 'Domiciliaria', 12,
+      (CURRENT_DATE - INTERVAL '1 year 1 month')::date,
+      ((CURRENT_DATE - INTERVAL '1 year 1 month')::date + 12 * INTERVAL '1 month')::date,
+      NULL, NULL, 23, NULL, 24),
+
+    -- ---------------------------------------------------------------------
+    -- Secretaria 4 (causa 14)
+    -- ---------------------------------------------------------------------
+    -- Condena 14: domiciliaria que todavia no empezo (acusado 24, domicilio 25)
+    (14, 'Domiciliaria', 18,
+      (CURRENT_DATE + INTERVAL '1 month')::date,
+      ((CURRENT_DATE + INTERVAL '1 month')::date + 18 * INTERVAL '1 month')::date,
+      NULL, NULL, 24, NULL, 25),
+
+    -- Condena 15: unidad sin modificaciones (acusado 25, persona sin domicilio principal)
+    (15, 'Unidad', 24,
+      (CURRENT_DATE - INTERVAL '5 months')::date,
+      ((CURRENT_DATE - INTERVAL '5 months')::date + 24 * INTERVAL '1 month')::date,
+      NULL, NULL, 25,    5, NULL);
+
+-- Baja de la condena 12 (domiciliaria con baja; no tiene modificaciones)
+UPDATE condena
+   SET fecha_baja  = (CURRENT_DATE - INTERVAL '3 months')::date,
+       motivo_baja = 'Libertad condicional otorgada por resolucion judicial'
+ WHERE id_condena  = 12;
