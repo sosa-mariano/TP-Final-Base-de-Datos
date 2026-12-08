@@ -543,3 +543,97 @@ VALUES
     (24, NULL, 50000018, 14),
     (25, NULL, 50000022, 14),
     (26, NULL, 50000019, 15);
+
+-- =============================================================================
+-- 12. HISTORIALESTADOACUSADO (68 filas: 26 por trigger + 42 manuales)
+-- Plan 9.2: 68 registros en total (26 Indagado generados automaticamente por
+--           el trigger en el paso 11, mas 23 Procesado, 15 Condenado y
+--           4 Sobreseido cargados aqui).
+-- Plan 9.4 (paso 12), 9.5 y 9.6:
+--   * Los registros 1 a 26 corresponden al estado inicial 'Indagado' creado por
+--     trg_validar_acusado_alta, por lo que esta carga arranca en el id 27.
+--   * Cada acusado avanza en orden cronologico: Indagado -> Procesado ->
+--     Condenado o Sobreseido (ninguno pasa de Condenado a Sobreseido).
+--   * Los acusados 4, 6 y 26 quedan en Indagado y no llevan filas aqui.
+--   * Al insertar Condenado o Sobreseido, trg_cerrar_resolucion completa las
+--     fechas de resolucion del acusado y de las causas totalmente resueltas.
+-- =============================================================================
+
+INSERT INTO historialEstadoAcusado
+    (id_estado_acusado, estado, fecha_cambio, id_acusado)
+VALUES
+    -- ---------------------------------------------------------------------
+    -- Secretaria 1: causas de los ultimos 6 meses (causas 1 a 5)
+    -- (Los acusados 4 y 6 permanecen en Indagado)
+    -- ---------------------------------------------------------------------
+    -- Causa 1: acusado 1 condenado, acusado 2 procesado (causa abierta)
+    (27, 'Procesado',  (CURRENT_DATE - INTERVAL '4 months')::date,          1),
+    (28, 'Condenado',  (CURRENT_DATE - INTERVAL '3 months')::date,          1),
+    (29, 'Procesado',  (CURRENT_DATE - INTERVAL '3 months 15 days')::date,  2),
+    -- Causa 2: acusado 3 sobreseido (causa resuelta)
+    (30, 'Procesado',  (CURRENT_DATE - INTERVAL '3 months')::date,          3),
+    (31, 'Sobreseido', (CURRENT_DATE - INTERVAL '2 months')::date,          3),
+    -- Causa 4: acusado 5 procesado (causa abierta)
+    (32, 'Procesado',  (CURRENT_DATE - INTERVAL '1 month')::date,           5),
+
+    -- ---------------------------------------------------------------------
+    -- Secretaria 1: causas anteriores a los 6 meses (causas 6 y 7)
+    -- ---------------------------------------------------------------------
+    -- Causa 6: acusado 7 condenado, acusado 8 procesado (causa abierta)
+    (33, 'Procesado',  (CURRENT_DATE - INTERVAL '5 months')::date,          7),
+    (34, 'Condenado',  (CURRENT_DATE - INTERVAL '3 months 15 days')::date,  7),
+    (35, 'Procesado',  (CURRENT_DATE - INTERVAL '4 months 15 days')::date,  8),
+    -- Causa 7: acusados 9, 10 y 11 condenados (causa resuelta)
+    (36, 'Procesado',  (CURRENT_DATE - INTERVAL '3 years 4 months')::date,  9),
+    (37, 'Condenado',  (CURRENT_DATE - INTERVAL '3 years 2 months')::date,  9),
+    (38, 'Procesado',  (CURRENT_DATE - INTERVAL '3 years 4 months')::date, 10),
+    (39, 'Condenado',  (CURRENT_DATE - INTERVAL '3 years 1 month')::date,  10),
+    (40, 'Procesado',  (CURRENT_DATE - INTERVAL '3 years 3 months')::date, 11),
+    (41, 'Condenado',  (CURRENT_DATE - INTERVAL '3 years 1 month')::date,  11),
+
+    -- ---------------------------------------------------------------------
+    -- Secretaria 2 (causas 8 a 11)
+    -- ---------------------------------------------------------------------
+    -- Causa 8: acusado 12 condenado (causa resuelta)
+    (42, 'Procesado',  (CURRENT_DATE - INTERVAL '3 years 9 months')::date, 12),
+    (43, 'Condenado',  (CURRENT_DATE - INTERVAL '3 years 6 months')::date, 12),
+    -- Causa 9: acusados 13 y 14 condenados (causa resuelta)
+    (44, 'Procesado',  (CURRENT_DATE - INTERVAL '2 years 10 months')::date, 13),
+    (45, 'Condenado',  (CURRENT_DATE - INTERVAL '2 years 8 months')::date,  13),
+    (46, 'Procesado',  (CURRENT_DATE - INTERVAL '2 years 9 months')::date,  14),
+    (47, 'Condenado',  (CURRENT_DATE - INTERVAL '2 years 6 months')::date,  14),
+    -- Causa 10: acusado 15 condenado, acusado 16 sobreseido (causa resuelta)
+    (48, 'Procesado',  (CURRENT_DATE - INTERVAL '2 years 4 months')::date,  15),
+    (49, 'Condenado',  (CURRENT_DATE - INTERVAL '2 years 2 months')::date,  15),
+    (50, 'Procesado',  (CURRENT_DATE - INTERVAL '2 years 4 months')::date,  16),
+    (51, 'Sobreseido', (CURRENT_DATE - INTERVAL '2 years 1 month')::date,   16),
+    -- Causa 11: acusado 17 procesado, acusado 18 sobreseido (causa abierta)
+    (52, 'Procesado',  (CURRENT_DATE - INTERVAL '2 months')::date,          17),
+    (53, 'Procesado',  (CURRENT_DATE - INTERVAL '2 months 15 days')::date,  18),
+    (54, 'Sobreseido', (CURRENT_DATE - INTERVAL '1 month 15 days')::date,   18),
+
+    -- ---------------------------------------------------------------------
+    -- Secretaria 3 (causas 12 y 13)
+    -- ---------------------------------------------------------------------
+    -- Causa 12: acusados 19 y 20 condenados, acusado 21 sobreseido (causa resuelta)
+    (55, 'Procesado',  (CURRENT_DATE - INTERVAL '1 year 10 months')::date,  19),
+    (56, 'Condenado',  (CURRENT_DATE - INTERVAL '1 year 8 months')::date,   19),
+    (57, 'Procesado',  (CURRENT_DATE - INTERVAL '1 year 10 months')::date,  20),
+    (58, 'Condenado',  (CURRENT_DATE - INTERVAL '1 year 7 months')::date,   20),
+    (59, 'Procesado',  (CURRENT_DATE - INTERVAL '1 year 9 months')::date,   21),
+    (60, 'Sobreseido', (CURRENT_DATE - INTERVAL '1 year 6 months')::date,   21),
+    -- Causa 13: acusados 22 y 23 condenados (causa resuelta)
+    (61, 'Procesado',  (CURRENT_DATE - INTERVAL '1 year 4 months')::date,   22),
+    (62, 'Condenado',  (CURRENT_DATE - INTERVAL '1 year 2 months')::date,   22),
+    (63, 'Procesado',  (CURRENT_DATE - INTERVAL '1 year 4 months')::date,   23),
+    (64, 'Condenado',  (CURRENT_DATE - INTERVAL '1 year 2 months')::date,   23),
+
+    -- ---------------------------------------------------------------------
+    -- Secretaria 4 (causas 14 y 15)
+    -- (El acusado 26 de la causa 15 permanece en Indagado)
+    -- ---------------------------------------------------------------------
+    -- Causa 14: acusados 24 y 25 condenados (causa resuelta)
+    (65, 'Procesado',  (CURRENT_DATE - INTERVAL '9 months')::date,          24),
+    (66, 'Condenado',  (CURRENT_DATE - INTERVAL '6 months')::date,          24),
+    (67, 'Procesado',  (CURRENT_DATE - INTERVAL '9 months')::date,          25),
+    (68, 'Condenado',  (CURRENT_DATE - INTERVAL '6 months')::date,          25);
