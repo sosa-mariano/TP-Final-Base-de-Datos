@@ -426,6 +426,61 @@ VALUES
     (4, 'Unidad Penal N° 4 - Concordia',              39),
     (5, 'Unidad Penal N° 5 - Victoria',               40);
 
+-- ==================================================================================
+-- 10. CAUSAJUDICIAL (15 filas)
+-- Esta tabla es muy importante, tener en cuenta la información que se declara abajo.
+-- Plan 9.2: 15 causas judiciales (todas nacen con fecha_resolucion nula; el
+--           trigger trg_cerrar_resolucion la completa en el paso 12 al resolver
+--           a todos los acusados de cada causa).
+-- Plan 9.4 (paso 10), 9.5 y 9.6:
+--   * El secretario designado pertenece siempre a la secretaria de la causa
+--     (2000000N -> secretaria N).
+--   * Secretaria 5 (Colon) queda sin causas (consulta A devuelve 0 filas).
+--   * Secretaria 1: 5 causas dentro de los ultimos 6 meses (consulta A) y 2
+--     mas viejas, una justo fuera del limite de 6 meses (causa 6) y otra para
+--     las condenas con modificaciones de la consulta B (causa 7).
+--   * Causa 3 lleva al juez 10000001 (Fontana) para el vinculo con su hijo
+--     acusado en la consulta C.
+--   * Fechas relativas a la fecha de ejecucion (plan 9.7).
+-- ==================================================================================
+
+INSERT INTO causaJudicial
+    (numero_registro, caratula, fecha_alta, fecha_resolucion,
+     dni_juez, dni_secretario, id_fiscalia, id_secretaria)
+VALUES
+    -- ---------------------------------------------------------------------
+    -- Secretaria 1 (Parana): 5 causas en ultimos 6 meses + 2 mas viejas
+    -- ---------------------------------------------------------------------
+    ( 1, 'Roldán, Leandro Nicolás y otro s/ Robo agravado',       (CURRENT_DATE - INTERVAL '5 months')::date,          NULL, 10000002, 20000001, 1, 1),
+    ( 2, 'Lombardi, Karina Elizabeth s/ Estafa',                  (CURRENT_DATE - INTERVAL '4 months')::date,          NULL, 10000003, 20000001, 1, 1),
+    ( 3, 'Fontana, Joaquín s/ Lesiones culposas',                 (CURRENT_DATE - INTERVAL '3 months')::date,          NULL, 10000001, 20000001, 1, 1),
+    ( 4, 'Silveira, Nelson Raúl s/ Hurto calificado',             (CURRENT_DATE - INTERVAL '2 months')::date,          NULL, 10000004, 20000001, 2, 1),
+    ( 5, 'Mendoza, Patricio Iván s/ Daño agravado',               (CURRENT_DATE - INTERVAL '1 month')::date,           NULL, 10000005, 20000001, 1, 1),
+    -- Causas anteriores a los ultimos 6 meses (causa 6: justo fuera del limite)
+    ( 6, 'Acuña, Yamila Belén y otro s/ Encubrimiento',           (CURRENT_DATE - INTERVAL '6 months')::date - 1,      NULL, 10000002, 20000001, 1, 1),
+    ( 7, 'Cardozo, Walter Fabián y otros s/ Asociación ilícita',  (CURRENT_DATE - INTERVAL '3 years 6 months')::date,  NULL, 10000003, 20000001, 2, 1),
+
+    -- ---------------------------------------------------------------------
+    -- Secretaria 2 (Concepcion del Uruguay): 4 causas
+    -- ---------------------------------------------------------------------
+    ( 8, 'Píriz, Gabriel Omar s/ Contrabando agravado',           (CURRENT_DATE - INTERVAL '4 years')::date,           NULL, 10000004, 20000002, 2, 2),
+    ( 9, 'Ledesma, Domingo Osvaldo y otro s/ Robo en poblado',    (CURRENT_DATE - INTERVAL '3 years')::date,           NULL, 10000001, 20000002, 2, 2),
+    (10, 'Barrios, Susana Mabel y otro s/ Administración infiel', (CURRENT_DATE - INTERVAL '2 years 6 months')::date,  NULL, 10000005, 20000002, 3, 2),
+    (11, 'Quintana, Matías Gabriel y otro s/ Hurto simple',       (CURRENT_DATE - INTERVAL '3 months 15 days')::date,  NULL, 10000002, 20000002, 2, 2),
+
+    -- ---------------------------------------------------------------------
+    -- Secretaria 3 (Gualeguaychu): 2 causas
+    -- ---------------------------------------------------------------------
+    (12, 'Quintana, Rosa Elena y otros s/ Defraudación',          (CURRENT_DATE - INTERVAL '2 years')::date,           NULL, 10000003, 20000003, 3, 3),
+    (13, 'Barrios, Susana Mabel y otro s/ Falsificación',         (CURRENT_DATE - INTERVAL '1 year 6 months')::date,   NULL, 10000004, 20000003, 4, 3),
+
+    -- ---------------------------------------------------------------------
+    -- Secretaria 4 (Concordia): 2 causas
+    -- (Secretaria 5 queda sin causas para la consulta A)
+    -- ---------------------------------------------------------------------
+    (14, 'Maidana, Hugo Alberto y otro s/ Portación de arma',     (CURRENT_DATE - INTERVAL '1 year')::date,            NULL, 10000005, 20000004, 4, 4),
+    (15, 'Gauto, Claudio Rubén s/ Amenazas calificadas',          (CURRENT_DATE - INTERVAL '4 months 15 days')::date,  NULL, 10000001, 20000004, 5, 4);
+	
 -- =============================================================================
 -- 11. ACUSADO (26 filas)
 -- Plan 9.2: 26 acusados correspondientes a 22 personas (50000001 a 50000022),
