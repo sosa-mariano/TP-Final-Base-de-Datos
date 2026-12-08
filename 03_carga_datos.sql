@@ -426,6 +426,124 @@ VALUES
     (4, 'Unidad Penal N° 4 - Concordia',              39),
     (5, 'Unidad Penal N° 5 - Victoria',               40);
 
+-- ==================================================================================
+-- 10. CAUSAJUDICIAL (15 filas)
+-- Esta tabla es muy importante, tener en cuenta la información que se declara abajo.
+-- Plan 9.2: 15 causas judiciales (todas nacen con fecha_resolucion nula; el
+--           trigger trg_cerrar_resolucion la completa en el paso 12 al resolver
+--           a todos los acusados de cada causa).
+-- Plan 9.4 (paso 10), 9.5 y 9.6:
+--   * El secretario designado pertenece siempre a la secretaria de la causa
+--     (2000000N -> secretaria N).
+--   * Secretaria 5 (Colon) queda sin causas (consulta A devuelve 0 filas).
+--   * Secretaria 1: 5 causas dentro de los ultimos 6 meses (consulta A) y 2
+--     mas viejas, una justo fuera del limite de 6 meses (causa 6) y otra para
+--     las condenas con modificaciones de la consulta B (causa 7).
+--   * Causa 3 lleva al juez 10000001 (Fontana) para el vinculo con su hijo
+--     acusado en la consulta C.
+--   * Fechas relativas a la fecha de ejecucion (plan 9.7).
+-- ==================================================================================
+
+INSERT INTO causaJudicial
+    (numero_registro, caratula, fecha_alta, fecha_resolucion,
+     dni_juez, dni_secretario, id_fiscalia, id_secretaria)
+VALUES
+    -- ---------------------------------------------------------------------
+    -- Secretaria 1 (Parana): 5 causas en ultimos 6 meses + 2 mas viejas
+    -- ---------------------------------------------------------------------
+    ( 1, 'Roldán, Leandro Nicolás y otro s/ Robo agravado',       (CURRENT_DATE - INTERVAL '5 months')::date,          NULL, 10000002, 20000001, 1, 1),
+    ( 2, 'Lombardi, Karina Elizabeth s/ Estafa',                  (CURRENT_DATE - INTERVAL '4 months')::date,          NULL, 10000003, 20000001, 1, 1),
+    ( 3, 'Fontana, Joaquín s/ Lesiones culposas',                 (CURRENT_DATE - INTERVAL '3 months')::date,          NULL, 10000001, 20000001, 1, 1),
+    ( 4, 'Silveira, Nelson Raúl s/ Hurto calificado',             (CURRENT_DATE - INTERVAL '2 months')::date,          NULL, 10000004, 20000001, 2, 1),
+    ( 5, 'Mendoza, Patricio Iván s/ Daño agravado',               (CURRENT_DATE - INTERVAL '1 month')::date,           NULL, 10000005, 20000001, 1, 1),
+    -- Causas anteriores a los ultimos 6 meses (causa 6: justo fuera del limite)
+    ( 6, 'Acuña, Yamila Belén y otro s/ Encubrimiento',           (CURRENT_DATE - INTERVAL '6 months')::date - 1,      NULL, 10000002, 20000001, 1, 1),
+    ( 7, 'Cardozo, Walter Fabián y otros s/ Asociación ilícita',  (CURRENT_DATE - INTERVAL '3 years 6 months')::date,  NULL, 10000003, 20000001, 2, 1),
+
+    -- ---------------------------------------------------------------------
+    -- Secretaria 2 (Concepcion del Uruguay): 4 causas
+    -- ---------------------------------------------------------------------
+    ( 8, 'Píriz, Gabriel Omar s/ Contrabando agravado',           (CURRENT_DATE - INTERVAL '4 years')::date,           NULL, 10000004, 20000002, 2, 2),
+    ( 9, 'Ledesma, Domingo Osvaldo y otro s/ Robo en poblado',    (CURRENT_DATE - INTERVAL '3 years')::date,           NULL, 10000001, 20000002, 2, 2),
+    (10, 'Barrios, Susana Mabel y otro s/ Administración infiel', (CURRENT_DATE - INTERVAL '2 years 6 months')::date,  NULL, 10000005, 20000002, 3, 2),
+    (11, 'Quintana, Matías Gabriel y otro s/ Hurto simple',       (CURRENT_DATE - INTERVAL '3 months 15 days')::date,  NULL, 10000002, 20000002, 2, 2),
+
+    -- ---------------------------------------------------------------------
+    -- Secretaria 3 (Gualeguaychu): 2 causas
+    -- ---------------------------------------------------------------------
+    (12, 'Quintana, Rosa Elena y otros s/ Defraudación',          (CURRENT_DATE - INTERVAL '2 years')::date,           NULL, 10000003, 20000003, 3, 3),
+    (13, 'Barrios, Susana Mabel y otro s/ Falsificación',         (CURRENT_DATE - INTERVAL '1 year 6 months')::date,   NULL, 10000004, 20000003, 4, 3),
+
+    -- ---------------------------------------------------------------------
+    -- Secretaria 4 (Concordia): 2 causas
+    -- (Secretaria 5 queda sin causas para la consulta A)
+    -- ---------------------------------------------------------------------
+    (14, 'Maidana, Hugo Alberto y otro s/ Portación de arma',     (CURRENT_DATE - INTERVAL '1 year')::date,            NULL, 10000005, 20000004, 4, 4),
+    (15, 'Gauto, Claudio Rubén s/ Amenazas calificadas',          (CURRENT_DATE - INTERVAL '4 months 15 days')::date,  NULL, 10000001, 20000004, 5, 4);
+	
+-- =============================================================================
+-- 11. ACUSADO (26 filas)
+-- Plan 9.2: 26 acusados correspondientes a 22 personas (50000001 a 50000022),
+--           con 4 personas acusadas en dos causas (50000010, 50000011,
+--           50000012 y 50000014).
+-- Plan 9.4 (paso 11) y 9.6:
+--   * Se cargan todos los acusados de las 15 causas antes de registrar estados
+--     de resolucion en el paso 12 (no se admiten altas en causas resueltas).
+--   * fecha_resolucion va en NULL: la completa trg_cerrar_resolucion en paso 12.
+--   * El estado inicial 'Indagado' NO se inserta a mano: trg_validar_acusado_alta
+--     genera automaticamente las 26 filas iniciales (id_estado_acusado 1 a 26)
+--     en historialEstadoAcusado con la fecha_alta de cada causa.
+-- =============================================================================
+
+INSERT INTO acusado
+    (id_acusado, fecha_resolucion, dni, numero_registro)
+VALUES
+    -- ---------------------------------------------------------------------
+    -- Secretaria 1 - Causas dentro de los ultimos 6 meses (causas 1 a 5: 6 filas)
+    -- ---------------------------------------------------------------------
+    ( 1, NULL, 50000001,  1), 
+    ( 2, NULL, 50000002,  1),
+    ( 3, NULL, 50000013,  2), 
+    ( 4, NULL, 50000005,  3),
+    ( 5, NULL, 50000015,  4),
+    ( 6, NULL, 50000021,  5),
+
+    -- ---------------------------------------------------------------------
+    -- Secretaria 1 - Causas anteriores a los 6 meses (causas 6 y 7)
+    -- ---------------------------------------------------------------------
+    ( 7, NULL, 50000006,  6),
+    ( 8, NULL, 50000007,  6),
+    ( 9, NULL, 50000010,  7),
+    (10, NULL, 50000011,  7),
+    (11, NULL, 50000020,  7),
+
+    -- ---------------------------------------------------------------------
+    -- Secretaria 2 (causas 8 a 11)
+    -- ---------------------------------------------------------------------
+    (12, NULL, 50000012,  8),
+    (13, NULL, 50000003,  9),
+    (14, NULL, 50000004,  9),
+    (15, NULL, 50000014, 10),
+    (16, NULL, 50000010, 10),
+    (17, NULL, 50000008, 11),
+    (18, NULL, 50000011, 11),
+
+    -- ---------------------------------------------------------------------
+    -- Secretaria 3 (causas 12 y 13)
+    -- ---------------------------------------------------------------------
+    (19, NULL, 50000009, 12),
+    (20, NULL, 50000016, 12),
+    (21, NULL, 50000012, 12),
+    (22, NULL, 50000014, 13),
+    (23, NULL, 50000017, 13),
+
+    -- ---------------------------------------------------------------------
+    -- Secretaria 4 (causas 14 y 15)
+    -- ---------------------------------------------------------------------
+    (24, NULL, 50000018, 14),
+    (25, NULL, 50000022, 14),
+    (26, NULL, 50000019, 15);
+
 -- =============================================================================
 -- 12. HISTORIALESTADOACUSADO (68 filas: 26 por trigger + 42 manuales)
 -- Plan 9.2: 68 registros en total (26 Indagado generados automaticamente por
