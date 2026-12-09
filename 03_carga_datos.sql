@@ -8,7 +8,15 @@
 -- Antes de ejecutar: correr 01_crear_db.sql y 02_triggers.sql.
 -- Para volver a cargar:  00_reset.sql  ->  03_carga_datos.sql
 -- La carga pasa por los CHECK y por los triggers: no se desactiva ninguno.
+-- Todo el poblado corre dentro de un unico bloque DO, o sea en una sola
+-- transaccion: si cualquier sentencia falla, se deshace todo (no queda nada a
+-- medias) y se muestra el error. Ejecutar el script completo de una vez.
 -- =============================================================================
+
+DO $$
+DECLARE
+    v_filas BIGINT;
+BEGIN
 
 -- =============================================================================
 -- 1. DOMICILIO (40 filas)
@@ -898,3 +906,32 @@ UPDATE condena
        motivo_baja = 'Libertad por agotamiento de la condena'
  WHERE id_condena  = 7;
 
+-- =============================================================================
+-- FIN DE LA CARGA
+-- Si se llego hasta aqui, todo salio bien: se cuentan las filas cargadas.
+-- Si algo fallo antes, PostgreSQL deshace el bloque y se ejecuta el EXCEPTION.
+-- =============================================================================
+
+SELECT (SELECT COUNT(*) FROM domicilio)
+     + (SELECT COUNT(*) FROM persona)
+     + (SELECT COUNT(*) FROM familiar)
+     + (SELECT COUNT(*) FROM duenioDomicilio)
+     + (SELECT COUNT(*) FROM juez)
+     + (SELECT COUNT(*) FROM secretaria)
+     + (SELECT COUNT(*) FROM secretario)
+     + (SELECT COUNT(*) FROM fiscalia)
+     + (SELECT COUNT(*) FROM unidadCarcelaria)
+     + (SELECT COUNT(*) FROM causaJudicial)
+     + (SELECT COUNT(*) FROM acusado)
+     + (SELECT COUNT(*) FROM historialEstadoAcusado)
+     + (SELECT COUNT(*) FROM condena)
+     + (SELECT COUNT(*) FROM modificacionCondena)
+  INTO v_filas;
+
+RAISE NOTICE 'Base de datos poblada exitosamente con % filas', v_filas;
+
+EXCEPTION
+    WHEN OTHERS THEN
+        RAISE WARNING 'Transaccion de poblado de datos fallida, error detectado: %', SQLERRM;
+END;
+$$;
