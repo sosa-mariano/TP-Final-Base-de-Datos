@@ -773,3 +773,128 @@ UPDATE condena
    SET fecha_baja  = (CURRENT_DATE - INTERVAL '3 months')::date,
        motivo_baja = 'Libertad condicional otorgada por resolucion judicial'
  WHERE id_condena  = 12;
+
+-- =============================================================================
+-- 14. MODIFICACIONCONDENA (38 filas: 21 extensiones o reducciones + 17 traslados)
+-- Plan 9.2: 38 modificaciones. Plan 9.4 (paso 14): en orden cronologico dentro
+--           de cada condena. Plan 9.5: datos disenados para las consultas B, D y F.
+--
+-- Reglas que respeta cada fila (trg_validar_modificacion_condena y CHECK):
+--   * Extension : duracion_nueva_meses MAYOR que la duracion vigente.
+--     Reduccion : duracion_nueva_meses MENOR que la duracion vigente.
+--     Traslado  : duracion_nueva_meses IGUAL a la duracion vigente (no la altera).
+--   * Extension / Reduccion llevan id_unidad e id_domicilio nulos (ck_modif_destino).
+--   * Traslado lleva exactamente un destino, distinto del destino vigente. Si es
+--     un domicilio, es el principal de la persona condenada.
+--   * La fecha no es anterior al inicio de la condena ni a su ultima modificacion.
+--   * La condena no tiene baja al momento de cada modificacion. La baja de la
+--     condena 7 se registra DESPUES, al final de este bloque.
+--
+-- Reparto por condena (ext/red + traslados):
+--   Condena  3: 6 + 0   (secretaria 1; consulta B: 6 modificaciones)
+--   Condena  4: 4 + 3   (secretaria 1; consulta B: 4 (queda afuera); consulta F: 3 traslados (queda afuera))
+--   Condena  5: 5 + 0   (secretaria 1; consulta B: 5 (justo en el limite))
+--   Condena  6: 5 + 4   (secretaria 2; consulta B: 5; consulta F: vencida sin baja)
+--   Condena  7: 0 + 4   (secretaria 2; consulta F: vencida con baja)
+--   Condena  9: 1 + 4   (secretaria 2; consulta F: la extension la lleva al futuro, no vencida)
+--   Condena 10: 0 + 1   (consulta D: de Unidad a domicilio)
+--   Condena 11: 0 + 1   (consulta D: de domicilio a Unidad)
+--   Total     : 21 + 17 = 38
+-- Las condenas 1, 2, 8, 12, 13, 14 y 15 no tienen modificaciones.
+-- =============================================================================
+
+INSERT INTO modificacionCondena
+    (id_modificacion, tipo, fecha, razon, duracion_nueva_meses,
+     id_condena, id_unidad, id_domicilio)
+VALUES
+    -- ---------------------------------------------------------------------
+    -- Condena 3 (unidad 1, 48 meses desde hace 3 anios): 6 extensiones/reducciones
+    -- Duracion vigente: 48 -> 54 -> 60 -> 54 -> 58 -> 52 -> 50
+    -- ---------------------------------------------------------------------
+    ( 1, 'Extension', (CURRENT_DATE - INTERVAL '2 years 6 months')::date, 'Extension por reincidencia en faltas disciplinarias graves', 54, 3, NULL, NULL),
+    ( 2, 'Extension', (CURRENT_DATE - INTERVAL '2 years')::date,'Extension por intento de fuga frustrado', 60, 3, NULL, NULL),
+    ( 3, 'Reduccion', (CURRENT_DATE - INTERVAL '1 year 6 months')::date, 'Reduccion por conducta ejemplar y participacion en talleres',54, 3, NULL, NULL),
+    ( 4, 'Extension', (CURRENT_DATE - INTERVAL '1 year')::date, 'Extension por agresion a otro interno', 58, 3, NULL, NULL),
+    ( 5, 'Reduccion', (CURRENT_DATE - INTERVAL '6 months')::date, 'Reduccion por conducta ejemplar y finalizacion de estudios secundarios', 52, 3, NULL, NULL),
+    ( 6, 'Reduccion', (CURRENT_DATE - INTERVAL '2 months')::date, 'Reduccion por resolucion favorable del tribunal de ejecucion', 50, 3, NULL, NULL),
+
+    -- ---------------------------------------------------------------------
+    -- Condena 4 (unidad 2, 24 meses desde hace 3 anios): 4 ext/red + 3 traslados
+    -- Duracion vigente: 24 -> 30 -> 28 -> 33 -> 30 (fin vigente: hace 6 meses, vencida)
+    -- Destino vigente: unidad 2 -> 3 -> 4 -> 5
+    -- ---------------------------------------------------------------------
+    ( 7, 'Extension', (CURRENT_DATE - INTERVAL '2 years 9 months')::date, 'Extension por sanciones disciplinarias reiteradas', 30, 4, NULL, NULL),
+    ( 8, 'Traslado',  (CURRENT_DATE - INTERVAL '2 years 6 months')::date, 'Traslado por problemas de convivencia con otros internos', 30, 4, 3, NULL),
+    ( 9, 'Reduccion', (CURRENT_DATE - INTERVAL '2 years')::date, 'Reduccion por buen comportamiento sostenido', 28, 4, NULL, NULL),
+    (10, 'Traslado',  (CURRENT_DATE - INTERVAL '1 year 9 months')::date, 'Traslado por sobrepoblacion de la unidad de origen', 28, 4, 4, NULL),
+    (11, 'Extension', (CURRENT_DATE - INTERVAL '1 year 3 months')::date, 'Extension por falta grave cometida durante el traslado', 33, 4, NULL, NULL),
+    (12, 'Traslado',  (CURRENT_DATE - INTERVAL '1 year')::date, 'Traslado por razones de seguridad ordenado por el juzgado', 33, 4, 5, NULL),
+    (13, 'Reduccion', (CURRENT_DATE - INTERVAL '9 months')::date, 'Reduccion por cumplimiento del programa de reinsercion laboral', 30, 4, NULL, NULL),
+
+    -- ---------------------------------------------------------------------
+    -- Condena 5 (unidad 3, 36 meses desde hace 2 anios y 10 meses): 5 ext/red
+    -- Duracion vigente: 36 -> 40 -> 44 -> 40 -> 42 -> 38
+    -- ---------------------------------------------------------------------
+    (14, 'Extension', (CURRENT_DATE - INTERVAL '2 years 6 months')::date, 'Extension por desobediencia reiterada al personal penitenciario', 40, 5, NULL, NULL),
+    (15, 'Extension', (CURRENT_DATE - INTERVAL '2 years')::date, 'Extension por posesion de elementos prohibidos', 44, 5, NULL, NULL),
+    (16, 'Reduccion', (CURRENT_DATE - INTERVAL '1 year 6 months')::date, 'Reduccion por conducta ejemplar', 40, 5, NULL, NULL),
+    (17, 'Extension', (CURRENT_DATE - INTERVAL '1 year')::date, 'Extension por incumplimiento de las normas de la unidad', 42, 5, NULL, NULL),
+    (18, 'Reduccion', (CURRENT_DATE - INTERVAL '4 months')::date, 'Reduccion por participacion en programa educativo y laboral', 38, 5, NULL, NULL),
+
+    -- ---------------------------------------------------------------------
+    -- Condena 6 (unidad 1, 24 meses desde hace 3 anios y 4 meses): 5 ext/red + 4 traslados
+    -- Duracion vigente: 24 -> 30 -> 36 -> 33 -> 38 -> 35 (fin vigente: hace 5 meses, vencida)
+    -- Destino vigente: unidad 1 -> 2 -> 3 -> 4 -> 5
+    -- ---------------------------------------------------------------------
+    (19, 'Extension', (CURRENT_DATE - INTERVAL '3 years')::date, 'Extension por falta grave en la unidad', 30, 6, NULL, NULL),
+    (20, 'Traslado',  (CURRENT_DATE - INTERVAL '2 years 9 months')::date, 'Traslado por reorganizacion de pabellones', 30, 6, 2, NULL),
+    (21, 'Extension', (CURRENT_DATE - INTERVAL '2 years 6 months')::date,'Extension por agresion al personal penitenciario', 36, 6, NULL, NULL),
+    (22, 'Traslado',  (CURRENT_DATE - INTERVAL '2 years 2 months')::date, 'Traslado por razones de seguridad', 36, 6, 3, NULL),
+    (23, 'Reduccion', (CURRENT_DATE - INTERVAL '1 year 8 months')::date, 'Reduccion por conducta ejemplar', 33, 6, NULL, NULL),
+    (24, 'Traslado',  (CURRENT_DATE - INTERVAL '1 year 4 months')::date, 'Traslado por cercania con el domicilio de la familia', 33, 6, 4, NULL),
+    (25, 'Extension', (CURRENT_DATE - INTERVAL '1 year')::date, 'Extension por nueva sancion disciplinaria', 38, 6, NULL, NULL),
+    (26, 'Traslado',  (CURRENT_DATE - INTERVAL '8 months')::date, 'Traslado por clausura temporal del pabellon', 38, 6, 5, NULL),
+    (27, 'Reduccion', (CURRENT_DATE - INTERVAL '6 months')::date, 'Reduccion por resolucion favorable del tribunal de ejecucion', 35, 6, NULL, NULL),
+
+    -- ---------------------------------------------------------------------
+    -- Condena 7 (unidad 2, 24 meses desde hace 2 anios y 6 meses): 4 traslados
+    -- La duracion no cambia (24). Destino vigente: unidad 2 -> 3 -> 4 -> 5 -> 1
+    -- Vencida (fin: hace 6 meses). Su baja se registra al final de este bloque.
+    -- ---------------------------------------------------------------------
+    (28, 'Traslado',  (CURRENT_DATE - INTERVAL '2 years 2 months')::date, 'Traslado por sobrepoblacion de la unidad de origen', 24, 7, 3, NULL),
+    (29, 'Traslado',  (CURRENT_DATE - INTERVAL '1 year 9 months')::date, 'Traslado por razones de seguridad', 24, 7, 4, NULL),
+    (30, 'Traslado',  (CURRENT_DATE - INTERVAL '1 year 3 months')::date, 'Traslado por tratamiento medico especializado', 24, 7, 5, NULL),
+    (31, 'Traslado',  (CURRENT_DATE - INTERVAL '9 months')::date, 'Traslado por cercania con el domicilio de la familia', 24, 7, 1, NULL),
+
+    -- ---------------------------------------------------------------------
+    -- Condena 9 (unidad 3, 20 meses desde hace 2 anios): 4 traslados + 1 extension
+    -- Destino vigente: unidad 3 -> 4 -> 5 -> 1 -> 2. La extension (20 -> 30) lleva
+    -- el fin vigente a dentro de 6 meses: la condena todavia no vencio.
+    -- ---------------------------------------------------------------------
+    (32, 'Traslado',  (CURRENT_DATE - INTERVAL '1 year 9 months')::date, 'Traslado por reorganizacion de pabellones', 20, 9, 4, NULL),
+    (33, 'Traslado',  (CURRENT_DATE - INTERVAL '1 year 4 months')::date, 'Traslado por razones de seguridad', 20, 9, 5, NULL),
+    (34, 'Traslado',  (CURRENT_DATE - INTERVAL '1 year')::date, 'Traslado por sobrepoblacion de la unidad de origen', 20, 9, 1, NULL),
+    (35, 'Traslado',  (CURRENT_DATE - INTERVAL '8 months')::date, 'Traslado por tratamiento medico especializado', 20, 9, 2, NULL),
+    (36, 'Extension', (CURRENT_DATE - INTERVAL '6 months')::date, 'Extension por falta grave cometida en la unidad', 30, 9, NULL, NULL),
+
+    -- ---------------------------------------------------------------------
+    -- Condena 10 (unidad 4, 36 meses): traslado de Unidad a DOMICILIO (consulta D)
+    -- El destino es el domicilio principal de la persona condenada (acusado 19,
+    -- DNI 50000009 -> domicilio 23). Pasa a cumplirla en modalidad Domiciliaria.
+    -- ---------------------------------------------------------------------
+    (37, 'Traslado',  (CURRENT_DATE - INTERVAL '6 months')::date, 'Traslado a prision domiciliaria por razones de salud y edad', 36, 10, NULL, 23),
+
+    -- ---------------------------------------------------------------------
+    -- Condena 11 (domicilio 24, 36 meses): traslado de DOMICILIO a Unidad (consulta D)
+    -- Incumplio las condiciones de la prision domiciliaria; vuelve a una unidad.
+    -- ---------------------------------------------------------------------
+    (38, 'Traslado',  (CURRENT_DATE - INTERVAL '5 months')::date, 'Traslado a unidad por incumplimiento de las condiciones de la domiciliaria', 36, 11, 2, NULL);
+
+-- Baja de la condena 7 (unidad vencida con baja; consulta F).
+-- Se registra despues de cargar sus traslados: trg_proteger_condena exige que
+-- fecha_baja no sea anterior a la ultima modificacion (hace 9 meses).
+UPDATE condena
+   SET fecha_baja  = (CURRENT_DATE - INTERVAL '5 months')::date,
+       motivo_baja = 'Libertad por agotamiento de la condena'
+ WHERE id_condena  = 7;
+
