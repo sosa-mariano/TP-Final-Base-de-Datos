@@ -202,3 +202,55 @@ LEFT JOIN (
 ) AS resumen
     ON resumen.id_condena = c.id_condena;
 
+-- =============================================================================
+-- Vista: v_personas_condenadas_y_sobreseidas (Consulta E)
+--
+-- Objetivo:
+-- Mostrar las personas que hayan sido condenadas y sobreseidas en algun
+-- momento (en distintas causas, dado que trg_validar_transicion_estado no
+-- permite pasar de Condenado a Sobreseido dentro de la misma acusacion).
+--
+-- Devuelve:
+--   - dni
+--   - apellidos
+--   - nombres
+--   - veces_condenada
+--   - veces_sobreseida
+-- =============================================================================
+
+CREATE OR REPLACE VIEW v_personas_condenadas_y_sobreseidas AS
+
+SELECT
+    p.dni,
+    p.apellidos,
+    p.nombres,
+    COUNT(
+        CASE
+            WHEN h.estado = 'Condenado'::T_EstadoAcusado THEN 1
+        END
+    ) AS veces_condenada,
+    COUNT(
+        CASE
+            WHEN h.estado = 'Sobreseido'::T_EstadoAcusado THEN 1
+        END
+    ) AS veces_sobreseida
+FROM persona AS p
+INNER JOIN acusado AS a
+    ON a.dni = p.dni
+INNER JOIN historialEstadoAcusado AS h
+    ON h.id_acusado = a.id_acusado
+GROUP BY
+    p.dni,
+    p.apellidos,
+    p.nombres
+HAVING
+    COUNT(
+        CASE
+            WHEN h.estado = 'Condenado'::T_EstadoAcusado THEN 1
+        END
+    ) >= 1
+    AND COUNT(
+        CASE
+            WHEN h.estado = 'Sobreseido'::T_EstadoAcusado THEN 1
+        END
+    ) >= 1;
