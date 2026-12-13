@@ -48,3 +48,32 @@ COMMENT ON FUNCTION fn_condenados_con_modificaciones(INTEGER) IS
 'Condenas de una secretaria con 5 o mas extensiones o reducciones (los traslados no suman).';
 
 
+
+-- =============================================================================
+--  fn_calcular_edad
+-- =============================================================================
+
+CREATE OR REPLACE FUNCTION fn_calcular_edad(p_fecha_nacimiento DATE)
+RETURNS INTEGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_fecha_hoy DATE := CURRENT_DATE;
+    v_edad      INTEGER;
+BEGIN
+    IF p_fecha_nacimiento IS NULL THEN
+        RAISE EXCEPTION 'Debe indicar la fecha de nacimiento (parametro vacio).';
+    END IF;
+
+    IF p_fecha_nacimiento > v_fecha_hoy THEN
+        RAISE EXCEPTION
+            'La fecha de nacimiento (%) no puede ser posterior a la fecha actual (%).',
+            p_fecha_nacimiento, v_fecha_hoy;
+    END IF;
+
+    v_edad := EXTRACT(YEAR FROM AGE(v_fecha_hoy, p_fecha_nacimiento))::INTEGER;
+
+    RETURN v_edad;
+END;
+$$;
+
