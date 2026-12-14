@@ -203,7 +203,8 @@ LEFT JOIN (
     ON resumen.id_condena = c.id_condena;
 
 -- =============================================================================
--- Vista: v_personas_condenadas_y_sobreseidas (Consulta E)
+--  v_personas_condenadas_y_sobreseidas
+-- =============================================================================
 --
 -- Objetivo:
 -- Mostrar las personas que hayan sido condenadas y sobreseidas en algun
@@ -224,33 +225,17 @@ SELECT
     p.dni,
     p.apellidos,
     p.nombres,
-    COUNT(
-        CASE
-            WHEN h.estado = 'Condenado'::T_EstadoAcusado THEN 1
-        END
-    ) AS veces_condenada,
-    COUNT(
-        CASE
-            WHEN h.estado = 'Sobreseido'::T_EstadoAcusado THEN 1
-        END
-    ) AS veces_sobreseida
+    COUNT(CASE WHEN h.estado = 'Condenado'::T_EstadoAcusado THEN 1 END) AS veces_condenada,
+    COUNT(CASE WHEN h.estado = 'Sobreseido'::T_EstadoAcusado THEN 1 END) AS veces_sobreseida
 FROM persona AS p
 INNER JOIN acusado AS a
     ON a.dni = p.dni
 INNER JOIN historialEstadoAcusado AS h
     ON h.id_acusado = a.id_acusado
 GROUP BY
-    p.dni,
-    p.apellidos,
-    p.nombres
+    p.dni
 HAVING
-    COUNT(
-        CASE
-            WHEN h.estado = 'Condenado'::T_EstadoAcusado THEN 1
-        END
-    ) >= 1
-    AND COUNT(
-        CASE
-            WHEN h.estado = 'Sobreseido'::T_EstadoAcusado THEN 1
-        END
-    ) >= 1;
+	-- Se repite el conteo porque HAVING se evalua antes que el SELECT
+    COUNT(CASE WHEN h.estado = 'Condenado'::T_EstadoAcusado THEN 1 END) >= 1
+    AND 
+	COUNT(CASE WHEN h.estado = 'Sobreseido'::T_EstadoAcusado THEN 1 END) >= 1;
