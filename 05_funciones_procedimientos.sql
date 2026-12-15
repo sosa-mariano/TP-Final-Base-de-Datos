@@ -77,3 +77,101 @@ BEGIN
 END;
 $$;
 
+COMMENT ON FUNCTION fn_calcular_edad(DATE) IS
+'Calcular la edad de una persona a partir de su fecha de nacimiento.';
+
+
+-- =============================================================================
+--  sp_registrar_condena
+-- =============================================================================
+
+CREATE OR REPLACE PROCEDURE sp_registrar_condena(
+    p_id_acusado     INTEGER,
+    p_modalidad      T_Modalidad,
+    p_duracion_meses INTEGER,
+    p_fecha_inicio   DATE,
+    p_id_unidad      INTEGER DEFAULT NULL
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_dni                   INTEGER;
+    v_domicilio_principal   INTEGER;
+    v_id_domicilio          INTEGER;
+    v_fecha_fin             DATE;
+    v_id_condena            INTEGER;
+BEGIN
+    -- 1) Parametros obligatorios (p_id_unidad es opcional: lo valida el CHECK)
+    IF p_id_acusado IS NULL THEN
+        RAISE EXCEPTION 'Debe indicar el acusado (parametro vacio).';
+    END IF;
+
+    IF p_modalidad IS NULL THEN
+        RAISE EXCEPTION 'Debe indicar la modalidad de la condena (parametro vacio).';
+    END IF;
+
+    IF p_duracion_meses IS NULL THEN
+        RAISE EXCEPTION 'Debe indicar la duracion de la condena en meses (parametro vacio).';
+    END IF;
+
+    IF p_fecha_inicio IS NULL THEN
+        RAISE EXCEPTION 'Debe indicar la fecha de inicio de la condena (parametro vacio).';
+    END IF;
+
+    -- 2) El acusado debe existir (se busca de paso a que persona corresponde)
+    SELECT a.dni
+      INTO v_dni
+      FROM acusado a
+     WHERE a.id_acusado = p_id_acusado;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'El acusado % no existe.', p_id_acusado;
+    END IF;
+
+    -- 3) Si se informo una unidad, debe existir
+    IF p_id_unidad IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM unidadCarcelaria u WHERE u.id_unidad = p_id_unidad) THEN
+        RAISE EXCEPTION 'La unidad carcelaria % no existe.', p_id_unidad;
+    END IF;
+
+    -- 4) Fecha de fin: inicio mas duracion (misma formula que ck_condena_fecha_fin)
+    v_fecha_fin := (p_fecha_inicio + p_duracion_meses * INTERVAL '1 month')::date;
+
+    -- 5) Domiciliaria: el destino es el domicilio principal de la persona
+    IF p_modalidad = 'Domiciliaria' THEN
+        SELECT p.id_domicilio_principal
+          INTO v_domicilio_principal
+          FROM persona p
+         WHERE p.dni = v_dni;
+
+        IF v_domicilio_principal IS NULL THEN
+            RAISE EXCEPTION
+                'No se puede registrar una condena Domiciliaria: la persona (DNI %) no tiene domicilio principal.',
+                v_dni;
+        END IF;
+
+        v_id_domicilio := v_domicilio_principal;
+    END IF;
+    -- Si la modalidad es Unidad, v_id_domicilio queda en NULL.
+
+    -- 6) Nuevo id (la tabla no usa secuencias) e insercion de la condena.
+    SELECT COALESCE(MAX(c.id_condena), 0) + 1
+      INTO v_id_condena
+      FROM condena c;
+
+    INSERT INTO condena
+        (id_condena, modalidad, duracion_meses, fecha_inicio, fecha_fin,
+         id_acusado, id_unidad, id_domicilio)
+    VALUES
+        (v_id_condena, p_modalidad, p_duracion_meses, p_fecha_inicio, v_fecha_fin,
+         p_id_acusado, p_id_unidad, v_id_domicilio);
+
+    RAISE NOTICE 'Condena % registrada para el acusado % (% meses, inicio condena % -> fin condena %).',
+        v_id_condena, p_id_acusado, p_duracion_meses, p_fecha_inicio, v_fecha_fin;
+END;
+$$;
+
+COMMENT ON PROCEDURE sp_registrar_condena(INTEGER, T_Modalidad, INTEGER, DATE, INTEGER) IS
+'Registra una condena: calcula fecha_fin (inicio + duracion) y, si es Domiciliaria, toma el domicilio principal de la persona (falla si no tiene). Las demas validaciones
+las hacen los CHECK de condena y trg_validar_alta_condena.';
+
