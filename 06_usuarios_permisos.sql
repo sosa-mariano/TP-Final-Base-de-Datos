@@ -104,18 +104,172 @@ ALTER USER usr_auditor  LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
 -- =============================================================================
 -- 3. ASIGNAR CADA USUARIO A SU GRUPO
 -- =============================================================================
--- GRANT <grupo> TO <usuario>; -> Asigna el usuario como miembro del grupo.
 --
 -- Esta instrucción establece la pertenencia del usuario a un rol funcional.
 -- De esta manera, el usuario hereda los permisos asignados al grupo,
 -- incluidos los que se otorguen posteriormente.
---
--- Cada usuario se asigna al grupo correspondiente según su función
--- dentro del sistema.
 
 GRANT rol_administrador TO usr_admin;
 GRANT rol_operador      TO usr_operador;
 GRANT rol_consulta      TO usr_auditor;
 
+=============================================================================
+-- 4. PERMISOS DE rol_administrador
+=============================================================================
+-- Estos permisos se asignan al GRUPO rol_administrador. Los hereda cada
+-- usuario que pertenezca a él (usr_admin).
+--
+-- DECISIÓN TOMADO DURANTE DESAROLLO: el administrador NO hace cambios de estructura
+-- (agregar columnas, crear o borrar tablas, apagar triggers). Eso queda solo
+-- para "postgres", que es quien creó las tablas y sigue siendo su DUEÑO.
 
 
+GRANT SELECT, INSERT, UPDATE, DELETE ON
+    juez, secretaria, secretario, fiscalia, unidadCarcelaria,
+    persona, domicilio, familiar, duenioDomicilio,
+    causaJudicial, acusado, historialEstadoAcusado, condena, modificacionCondena
+TO rol_administrador;
+
+-- Las vistas (consultas guardadas con nombre) solo se leen: SELECT.
+GRANT SELECT ON v_condena_vigente                   TO rol_administrador;
+GRANT SELECT ON v_personas_condenadas_y_sobreseidas TO rol_administrador;
+
+-- Las funciones y el procedimiento se ejecutan: EXECUTE.
+-- Entre paréntesis va el tipo de cada parámetro: así PostgreSQL sabe de cuál
+-- se trata (podría haber dos funciones con el mismo nombre y distintos datos).
+GRANT EXECUTE ON FUNCTION  fn_condenados_con_modificaciones(INTEGER) TO rol_administrador;
+GRANT EXECUTE ON FUNCTION  fn_calcular_edad(DATE)                    TO rol_administrador;
+GRANT EXECUTE ON PROCEDURE sp_registrar_condena(INTEGER, T_Modalidad, INTEGER, DATE, INTEGER)
+    TO rol_administrador;
+
+
+-- Vistas pendientes:
+-- GRANT SELECT ON v_causas_con_familiares           TO rol_administrador;
+-- GRANT SELECT ON v_condenas_vencidas_con_traslados TO rol_administrador;
+--
+-- Funciones pendientes (si al crearlas cambian los parámetros, ajustar los
+-- tipos entre paréntesis):
+-- GRANT EXECUTE ON FUNCTION fn_causas_por_estado(INTEGER)      TO rol_administrador;
+-- GRANT EXECUTE ON FUNCTION fn_cantidad_prision_domiciliaria() TO rol_administrador;
+
+-- =============================================================================
+-- 5. PERMISOS DE rol_operador
+-- =============================================================================
+-- Estos permisos se asignan al GRUPO rol_operador. Los hereda cada usuario que
+-- pertenezca a él (hoy, usr_operador).
+--
+-- El operador es quien hace el trabajo diario: carga personas, causas,
+-- acusados y condenas. El operador recibe solo lo que necesita para trabajar.
+--
+--   Tablas                                  Permiso del operador
+--   --------------------------------------  ---------------------------------
+--   Catálogos (juez, secretaria,            Solo leer.
+--   secretario, fiscalia, unidadCarcelaria)
+--   Resto de las tablas (9)                 Leer y agregar filas, y modificar
+--                                           SOLO unas pocas columnas.
+--   Vistas                                  Leer.
+--   Funciones y sp_registrar_condena        Ejecutar.
+--   BORRAR filas (DELETE)                   Nunca, en ninguna tabla.
+--   Cambios de estructura                   Nunca.
+--
+-- A) PARTIR DE CERO
+
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM rol_operador;
+
+-- B) ASIGNAR PERMISO DE SOLO LECTURA
+-- 
+-- El operador los consulta para cargar causas, pero no los cambia: de eso se
+-- encarga el administrador.
+GRANT SELECT ON juez, secretaria, secretario, fiscalia, unidadCarcelaria
+TO rol_operador;
+
+-- C) TABLAS DE TRABAJO: LEER Y AGREGAR
+--
+-- Fijate que NO se da DELETE: el operador no puede borrar nada. Si se
+-- equivoca, el error se corrige con un UPDATE permitido (ver 5.4) o lo
+-- resuelve el administrador.
+GRANT SELECT, INSERT ON
+    persona, domicilio, familiar, duenioDomicilio,
+    causaJudicial, acusado, historialEstadoAcusado, condena, modificacionCondena
+TO rol_operador;
+
+-- D) MODIFICAR SOLO ALGUNAS COLUMNAS
+
+-- El operador no puede borrar nada. Si se equivoca, el error se corrige con un UPDATE.
+-- Solo puede modificar las columnas que se listan a continuacion.
+
+-- Persona: datos que cambian con el tiempo.
+GRANT UPDATE (estado_civil, nivel_educacion, profesion, id_domicilio_principal)
+ON persona TO rol_operador;
+
+-- Dueño de un domicilio: poder cerrar el período de propiedad.
+GRANT UPDATE (fecha_fin) ON duenioDomicilio TO rol_operador;
+
+-- Causa y acusado: poder cargar la fecha de resolución.
+GRANT UPDATE (fecha_resolucion) ON causaJudicial TO rol_operador;
+GRANT UPDATE (fecha_resolucion) ON acusado       TO rol_operador;
+
+-- Condena: no se borra, se da de baja (fecha y motivo).
+GRANT UPDATE (fecha_baja, motivo_baja) ON condena TO rol_operador;
+
+-- -----------------------------------------------------------------------------
+-- E) VISTAS Y FUNCIONES
+-- -----------------------------------------------------------------------------
+-- Vistas: SELECT.
+GRANT SELECT ON v_condena_vigente                   TO rol_operador;
+GRANT SELECT ON v_personas_condenadas_y_sobreseidas TO rol_operador;
+-- Vistas pendientes:
+-- GRANT SELECT ON v_causas_con_familiares           TO rol_operador;
+-- GRANT SELECT ON v_condenas_vencidas_con_traslados TO rol_operador;
+
+-- Funciones y procedimiento: EXECUTE.
+GRANT EXECUTE ON FUNCTION  fn_condenados_con_modificaciones(INTEGER) TO rol_operador;
+GRANT EXECUTE ON FUNCTION  fn_calcular_edad(DATE)                    TO rol_operador;
+GRANT EXECUTE ON PROCEDURE sp_registrar_condena(INTEGER, T_Modalidad, INTEGER, DATE, INTEGER) TO rol_operador;
+-- Funciones pendientes (ajustar los tipos si al crearlas cambian):
+-- GRANT EXECUTE ON FUNCTION fn_causas_por_estado(INTEGER)      TO rol_operador;
+-- GRANT EXECUTE ON FUNCTION fn_cantidad_prision_domiciliaria() TO rol_operador;
+
+-- =============================================================================
+-- 6. PERMISOS DE rol_consulta
+-- =============================================================================
+-- El auditor puede consultar la información del sistema, pero no modificarla.
+-- Tampoco puede ejecutar procedimientos que alteren los datos.
+--
+-- A) PARTIR DE CERO
+
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM rol_consulta;
+
+-- B) PERMISOS DE LECTURA SOBRE LAS 14 TABLAS
+
+GRANT SELECT ON
+    juez, secretaria, secretario, fiscalia, unidadCarcelaria,
+    persona, domicilio, familiar, duenioDomicilio,
+    causaJudicial, acusado, historialEstadoAcusado, condena, modificacionCondena
+TO rol_consulta;
+
+-- C) PERMISOS DE LECTURA SOBRE LAS VISTAS
+
+GRANT SELECT ON
+    v_condena_vigente,
+    v_personas_condenadas_y_sobreseidas
+TO rol_consulta;
+
+-- Vistas pendientes:
+-- GRANT SELECT ON v_causas_con_familiares,
+--                 v_condenas_vencidas_con_traslados
+-- TO rol_operador;
+
+-- D) FUNCIONES DE CONSULTA
+
+GRANT EXECUTE ON FUNCTION fn_condenados_con_modificaciones(INTEGER) TO rol_consulta;
+GRANT EXECUTE ON FUNCTION fn_calcular_edad(DATE) TO rol_consulta;
+-- Funciones pendientes (ajustar los tipos si al crearlas cambian):
+-- GRANT EXECUTE ON FUNCTION fn_causas_por_estado(INTEGER)      TO rol_operador;
+-- GRANT EXECUTE ON FUNCTION fn_cantidad_prision_domiciliaria() TO rol_operador;
+
+-- E) RESTRINGIR LA EJECUCIÓN DEL PROCEDIMIENTO
+
+REVOKE EXECUTE ON PROCEDURE
+    sp_registrar_condena(INTEGER, T_Modalidad, INTEGER, DATE, INTEGER)
+FROM PUBLIC, rol_consulta;
