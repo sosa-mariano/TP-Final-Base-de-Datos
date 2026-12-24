@@ -230,3 +230,46 @@ GRANT EXECUTE ON PROCEDURE sp_registrar_condena(INTEGER, T_Modalidad, INTEGER, D
 -- GRANT EXECUTE ON FUNCTION fn_causas_por_estado(INTEGER)      TO rol_operador;
 -- GRANT EXECUTE ON FUNCTION fn_cantidad_prision_domiciliaria() TO rol_operador;
 
+-- =============================================================================
+-- 6. PERMISOS DE rol_consulta
+-- =============================================================================
+-- El auditor puede consultar la información del sistema, pero no modificarla.
+-- Tampoco puede ejecutar procedimientos que alteren los datos.
+--
+-- A) PARTIR DE CERO
+
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM rol_consulta;
+
+-- B) PERMISOS DE LECTURA SOBRE LAS 14 TABLAS
+
+GRANT SELECT ON
+    juez, secretaria, secretario, fiscalia, unidadCarcelaria,
+    persona, domicilio, familiar, duenioDomicilio,
+    causaJudicial, acusado, historialEstadoAcusado, condena, modificacionCondena
+TO rol_consulta;
+
+-- C) PERMISOS DE LECTURA SOBRE LAS VISTAS
+
+GRANT SELECT ON
+    v_condena_vigente,
+    v_personas_condenadas_y_sobreseidas
+TO rol_consulta;
+
+-- Vistas pendientes:
+-- GRANT SELECT ON v_causas_con_familiares,
+--                 v_condenas_vencidas_con_traslados
+-- TO rol_operador;
+
+-- D) FUNCIONES DE CONSULTA
+
+GRANT EXECUTE ON FUNCTION fn_condenados_con_modificaciones(INTEGER) TO rol_consulta;
+GRANT EXECUTE ON FUNCTION fn_calcular_edad(DATE) TO rol_consulta;
+-- Funciones pendientes (ajustar los tipos si al crearlas cambian):
+-- GRANT EXECUTE ON FUNCTION fn_causas_por_estado(INTEGER)      TO rol_operador;
+-- GRANT EXECUTE ON FUNCTION fn_cantidad_prision_domiciliaria() TO rol_operador;
+
+-- E) RESTRINGIR LA EJECUCIÓN DEL PROCEDIMIENTO
+
+REVOKE EXECUTE ON PROCEDURE
+    sp_registrar_condena(INTEGER, T_Modalidad, INTEGER, DATE, INTEGER)
+FROM PUBLIC, rol_consulta;
