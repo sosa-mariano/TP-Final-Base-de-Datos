@@ -96,9 +96,12 @@ $$;
 -- B) Establecer las restricciones para de los usuarios. A diferencia de los roles de grupo,
 --    los usuarios SÍ pueden iniciar sesión (LOGIN).
 
-ALTER USER usr_admin    LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
-ALTER USER usr_operador LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
-ALTER USER usr_auditor  LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
+--    PASSWORD asigna la contraseña con la que el usuario se conecta. PostgreSQL
+--    no la guarda tal cual: guarda una versión cifrada (hash).
+
+ALTER USER usr_admin    LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD 'Admin2026';
+ALTER USER usr_operador LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD 'Operador2026';
+ALTER USER usr_auditor  LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD 'Auditor2026';
 
 
 -- =============================================================================
@@ -113,9 +116,9 @@ GRANT rol_administrador TO usr_admin;
 GRANT rol_operador      TO usr_operador;
 GRANT rol_consulta      TO usr_auditor;
 
-=============================================================================
+-- =============================================================================
 -- 4. PERMISOS DE rol_administrador
-=============================================================================
+-- =============================================================================
 -- Estos permisos se asignan al GRUPO rol_administrador. Los hereda cada
 -- usuario que pertenezca a él (usr_admin).
 --
@@ -186,7 +189,7 @@ TO rol_operador;
 -- C) TABLAS DE TRABAJO: LEER Y AGREGAR
 --
 -- Fijate que NO se da DELETE: el operador no puede borrar nada. Si se
--- equivoca, el error se corrige con un UPDATE permitido (ver 5.4) o lo
+-- equivoca, el error se corrige con un UPDATE permitido o lo
 -- resuelve el administrador.
 GRANT SELECT, INSERT ON
     persona, domicilio, familiar, duenioDomicilio,
@@ -212,9 +215,7 @@ GRANT UPDATE (fecha_resolucion) ON acusado       TO rol_operador;
 -- Condena: no se borra, se da de baja (fecha y motivo).
 GRANT UPDATE (fecha_baja, motivo_baja) ON condena TO rol_operador;
 
--- -----------------------------------------------------------------------------
--- E) VISTAS Y FUNCIONES
--- -----------------------------------------------------------------------------
+
 -- Vistas: SELECT.
 GRANT SELECT ON v_condena_vigente                   TO rol_operador;
 GRANT SELECT ON v_personas_condenadas_y_sobreseidas TO rol_operador;
@@ -258,15 +259,15 @@ TO rol_consulta;
 -- Vistas pendientes:
 -- GRANT SELECT ON v_causas_con_familiares,
 --                 v_condenas_vencidas_con_traslados
--- TO rol_operador;
+-- TO rol_consulta;
 
 -- D) FUNCIONES DE CONSULTA
 
 GRANT EXECUTE ON FUNCTION fn_condenados_con_modificaciones(INTEGER) TO rol_consulta;
 GRANT EXECUTE ON FUNCTION fn_calcular_edad(DATE) TO rol_consulta;
 -- Funciones pendientes (ajustar los tipos si al crearlas cambian):
--- GRANT EXECUTE ON FUNCTION fn_causas_por_estado(INTEGER)      TO rol_operador;
--- GRANT EXECUTE ON FUNCTION fn_cantidad_prision_domiciliaria() TO rol_operador;
+-- GRANT EXECUTE ON FUNCTION fn_causas_por_estado(INTEGER)      TO rol_consulta;
+-- GRANT EXECUTE ON FUNCTION fn_cantidad_prision_domiciliaria() TO rol_consulta;
 
 -- E) RESTRINGIR LA EJECUCIÓN DEL PROCEDIMIENTO
 
