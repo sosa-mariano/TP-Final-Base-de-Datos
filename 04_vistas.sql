@@ -239,3 +239,46 @@ HAVING
     COUNT(CASE WHEN h.estado = 'Condenado'::T_EstadoAcusado THEN 1 END) >= 1
     AND 
 	COUNT(CASE WHEN h.estado = 'Sobreseido'::T_EstadoAcusado THEN 1 END) >= 1;
+
+-- =============================================================================
+-- Vista: v_condenas_vencidas_con_traslados
+-- =============================================================================
+--
+-- Objetivo:
+-- Mostrar las condenas vencidas hoy (esten o no dadas de baja) que hayan
+-- registrado 4 o mas traslados (mas de 3) a una unidad carcelaria. Los
+-- traslados a un domicilio no cuentan. Se apoya en v_condena_vigente.
+--
+-- Devuelve:
+--   - id_condena
+--   - dni
+--   - apellidos
+--   - nombres
+--   - fecha_fin_original
+--   - fecha_fin_vigente
+--   - cantidad_traslados_unidad
+--   - id_unidad_vigente
+--   - unidad_actual
+--   - fecha_baja
+-- =============================================================================
+
+CREATE OR REPLACE VIEW v_condenas_vencidas_con_traslados AS
+
+SELECT
+    v.id_condena,
+    v.dni,
+    v.apellidos,
+    v.nombres,
+    v.fecha_fin_original,
+    v.fecha_fin_vigente,
+    v.cantidad_traslados_unidad,
+    v.id_unidad_vigente,
+    u.nombre AS unidad_actual,
+    v.fecha_baja
+FROM v_condena_vigente AS v
+-- LEFT JOIN: conserva la condena si tuvo 4 o mas traslados a unidad y luego
+-- fue trasladada a domicilio (en ese caso id_unidad_vigente y unidad_actual quedan NULL).
+LEFT JOIN unidadCarcelaria AS u
+    ON u.id_unidad = v.id_unidad_vigente
+WHERE v.esta_vencida = TRUE
+  AND v.cantidad_traslados_unidad >= 4;
