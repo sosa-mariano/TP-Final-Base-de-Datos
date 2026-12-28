@@ -134,7 +134,7 @@ GRANT EXECUTE ON PROCEDURE sp_registrar_condena(INTEGER, T_Modalidad, INTEGER, D
 --
 -- Funciones pendientes (si al crearlas cambian los parámetros, ajustar los
 -- tipos entre paréntesis):
--- GRANT EXECUTE ON FUNCTION fn_causas_por_estado(INTEGER)      TO rol_administrador;
+GRANT EXECUTE ON FUNCTION fn_causas_por_estado(INTEGER, INTEGER) TO rol_administrador;
 -- GRANT EXECUTE ON FUNCTION fn_cantidad_prision_domiciliaria() TO rol_administrador;
 
 -- =============================================================================
@@ -210,7 +210,7 @@ GRANT EXECUTE ON FUNCTION  fn_condenados_con_modificaciones(INTEGER) TO rol_oper
 GRANT EXECUTE ON FUNCTION  fn_calcular_edad(DATE)                    TO rol_operador;
 GRANT EXECUTE ON PROCEDURE sp_registrar_condena(INTEGER, T_Modalidad, INTEGER, DATE, INTEGER) TO rol_operador;
 -- Funciones pendientes (ajustar los tipos si al crearlas cambian):
--- GRANT EXECUTE ON FUNCTION fn_causas_por_estado(INTEGER)      TO rol_operador;
+GRANT EXECUTE ON FUNCTION fn_causas_por_estado(INTEGER, INTEGER)     TO rol_operador;
 -- GRANT EXECUTE ON FUNCTION fn_cantidad_prision_domiciliaria() TO rol_operador;
 
 -- =============================================================================
@@ -248,7 +248,7 @@ TO rol_consulta;
 GRANT EXECUTE ON FUNCTION fn_condenados_con_modificaciones(INTEGER) TO rol_consulta;
 GRANT EXECUTE ON FUNCTION fn_calcular_edad(DATE) TO rol_consulta;
 -- Funciones pendientes (ajustar los tipos si al crearlas cambian):
--- GRANT EXECUTE ON FUNCTION fn_causas_por_estado(INTEGER)      TO rol_consulta;
+GRANT EXECUTE ON FUNCTION fn_causas_por_estado(INTEGER, INTEGER)    TO rol_consulta;
 -- GRANT EXECUTE ON FUNCTION fn_cantidad_prision_domiciliaria() TO rol_consulta;
 
 -- E) RESTRINGIR LA EJECUCIÓN DEL PROCEDIMIENTO

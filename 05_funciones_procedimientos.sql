@@ -80,6 +80,75 @@ $$;
 COMMENT ON FUNCTION fn_calcular_edad(DATE) IS
 'Calcular la edad de una persona a partir de su fecha de nacimiento.';
 
+-- =============================================================================
+--  fn_causas_por_estado
+-- =============================================================================
+
+CREATE OR REPLACE FUNCTION fn_causas_por_estado(
+    p_id_secretaria INTEGER,
+    p_meses         INTEGER DEFAULT 6
+)
+RETURNS TABLE (
+    numero_registro INTEGER,
+    caratula        VARCHAR,
+    fecha_alta      DATE,
+    dni             INTEGER,
+    apellidos       VARCHAR,
+    nombres         VARCHAR,
+    estado_actual   T_EstadoAcusado
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_fecha_desde DATE;
+BEGIN
+    IF p_id_secretaria IS NULL THEN
+        RAISE EXCEPTION 'Debe indicar la secretaria (parametro vacio).';
+    END IF;
+
+    IF p_meses IS NULL THEN
+        RAISE EXCEPTION 'Debe indicar la cantidad de meses (parametro vacio).';
+    END IF;
+
+    IF p_meses <= 0 THEN
+        RAISE EXCEPTION 'La cantidad de meses debe ser mayor a 0';
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM secretaria s WHERE s.id_secretaria = p_id_secretaria) THEN
+        RAISE EXCEPTION 'La secretaria solicitada no existe.';
+    END IF;
+
+    v_fecha_desde := (CURRENT_DATE - p_meses * INTERVAL '1 month')::date;
+
+    RETURN QUERY
+    SELECT
+        c.numero_registro,
+        c.caratula,
+        c.fecha_alta,
+        p.dni,
+        p.apellidos,
+        p.nombres,
+        h.estado
+    FROM causaJudicial AS c
+    JOIN acusado AS a ON a.numero_registro = c.numero_registro
+    JOIN persona AS p ON p.dni = a.dni
+    -- Solo el ultimo registro del historial: es el estado actual del acusado
+    JOIN historialEstadoAcusado AS h
+        ON h.id_estado_acusado = (
+            SELECT h2.id_estado_acusado
+              FROM historialEstadoAcusado AS h2
+             WHERE h2.id_acusado = a.id_acusado
+             ORDER BY h2.fecha_cambio DESC, h2.id_estado_acusado DESC
+             LIMIT 1
+        )
+    WHERE c.id_secretaria = p_id_secretaria
+      AND c.fecha_alta BETWEEN v_fecha_desde AND CURRENT_DATE
+    ORDER BY h.estado, c.fecha_alta;
+END;
+$$;
+
+COMMENT ON FUNCTION fn_causas_por_estado(INTEGER, INTEGER) IS
+'Causas de una secretaria dadas de alta en los ultimos N meses (6 por defecto), una fila por acusado con su estado actual.';
 
 -- =============================================================================
 --  sp_registrar_condena

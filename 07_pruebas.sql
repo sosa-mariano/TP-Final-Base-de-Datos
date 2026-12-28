@@ -1,0 +1,7 @@
+-- =============================================================================
+-- 07_pruebas.sql
+-- Sistema de Justicia - TP Final de Base de Datos (UADER, 2026)
+--
+-- Antes de ejecutar: las fechas de la carga son relativas al dia en que se
+-- cargo. Correr 00_reset.sql -> 03_carga_datos.sql antes de realizar las pruebas.
+-- =============================================================================
