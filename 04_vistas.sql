@@ -239,3 +239,81 @@ HAVING
     COUNT(CASE WHEN h.estado = 'Condenado'::T_EstadoAcusado THEN 1 END) >= 1
     AND 
 	COUNT(CASE WHEN h.estado = 'Sobreseido'::T_EstadoAcusado THEN 1 END) >= 1;
+
+-- =============================================================================
+-- Vista: v_causas_con_familiares
+--
+-- Objetivo:
+-- Mostrar los pares de involucrados de una misma causa (acusados, juez y
+-- secretario) unidos por un parentesco directo, en cualquiera de los dos
+-- sentidos en que se haya cargado en la tabla familiar.
+--
+-- Devuelve una fila por par, respetando la semantica de familiar:
+--   familiar es <parentesco> de persona.
+-- =============================================================================
+
+CREATE OR REPLACE VIEW v_causas_con_familiares AS
+
+-- Unificamos todos los participantes relevantes de cada causa con su rol.
+WITH involucrados AS (
+    SELECT
+        a.numero_registro,
+        a.dni,
+        'Acusado'::TEXT AS rol
+    FROM acusado AS a
+
+    UNION ALL
+
+    SELECT
+        cj.numero_registro,
+        cj.dni_juez AS dni,
+        'Juez'::TEXT AS rol
+    FROM causaJudicial AS cj
+
+    UNION ALL
+
+    SELECT
+        cj.numero_registro,
+        cj.dni_secretario AS dni,
+        'Secretario'::TEXT AS rol
+    FROM causaJudicial AS cj
+)
+
+SELECT
+    i1.numero_registro,
+    cj.caratula,
+    i1.dni AS dni_persona,
+    p1.apellidos || ', ' || p1.nombres AS persona,
+    i1.rol AS rol_persona,
+    f.parentesco,
+    i2.dni AS dni_familiar,
+    p2.apellidos || ', ' || p2.nombres AS familiar,
+    i2.rol AS rol_familiar
+FROM involucrados AS i1
+-- Otro involucrado distinto dentro de la misma causa
+INNER JOIN involucrados AS i2
+    ON i2.numero_registro = i1.numero_registro
+   AND i2.dni <> i1.dni
+-- Vinculo directo en la tabla familiar (se evalua en ambos sentidos al cruzar i1 e i2)
+INNER JOIN familiar AS f
+    ON f.dni_persona = i1.dni
+   AND f.dni_familiar = i2.dni
+-- Datos descriptivos de la causa y de ambas personas
+INNER JOIN causaJudicial AS cj
+    ON cj.numero_registro = i1.numero_registro
+INNER JOIN persona AS p1
+    ON p1.dni = i1.dni
+INNER JOIN persona AS p2
+    ON p2.dni = i2.dni
+-- Evita duplicar pares cargados en los dos sentidos, sin perder los de un solo sentido
+WHERE f.dni_persona < f.dni_familiar
+   OR NOT EXISTS (
+       SELECT 1
+       FROM familiar AS f2
+       WHERE f2.dni_persona = f.dni_familiar
+         AND f2.dni_familiar = f.dni_persona
+   )
+ORDER BY
+    i1.numero_registro,
+    i1.dni,
+    i2.dni;
